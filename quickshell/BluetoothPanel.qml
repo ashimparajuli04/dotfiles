@@ -34,14 +34,15 @@ Scope {
 
     function devicesBy(mode) {
         var src = root.modelValues(root.adapter ? root.adapter.devices : null)
+        var pairing = BluetoothPairer.address
         var out = []
         for (var i = 0; i < src.length; i++) {
             var d = src[i]
-            if (mode === "connected" && d.connected)
+            if (mode === "connected" && d.connected && d.address !== pairing)
                 out.push(d)
-            else if (mode === "saved" && d.paired && !d.connected)
+            else if (mode === "saved" && d.paired && !d.connected && d.address !== pairing)
                 out.push(d)
-            else if (mode === "nearby" && !d.paired)
+            else if (mode === "nearby" && (d.address === pairing || (!d.paired && !d.connected)))
                 out.push(d)
         }
         out.sort(function (a, b) {

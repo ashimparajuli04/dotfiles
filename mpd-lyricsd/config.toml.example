@@ -5,10 +5,10 @@
 #
 # config.toml is gitignored — never commit your access token.
 # The plain-text fallback is written to lyrics.txt and shown only when no
-# synced .lrc exists in ~/.local/share/lyrics. Both dirs are external data and
-# NOT tracked in the rice repo.
+# synced .lrc exists in the same folder. This is external data (inside the MPD
+# library) and NOT tracked in the rice repo.
 
-lyrics_path = "/home/ashim/Music/.lyrics"
+lyrics_path = "/home/ashim/Music/lyrics"
 
 [genius]
 access_token = ""

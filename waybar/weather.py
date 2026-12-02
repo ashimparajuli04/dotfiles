@@ -10,7 +10,7 @@ import jinja2
 # OpenWeatherMap API key
 appid = "<ENTER YOUR API KEY>"
 
-# [New Wave port] Not configured yet -> stay silent in the bar (see ~/changes.md)
+# [New Wave port] Not configured yet -> stay silent in the bar
 if appid.startswith("<"):
     sys.exit(0)
 

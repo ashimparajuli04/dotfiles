@@ -2,9 +2,9 @@
 """3-finger swipe handler for sway: switch to the adjacent workspace,
 creating the numbered workspace on demand (like pressing Mod+N).
 
-Left stops at workspace 1. Right only creates a new workspace when the
-current one has a window — from an empty rightmost workspace it is a no-op,
-so you don't shuffle one empty workspace for another (see changes.md §34).
+Left stops at the special workspace 0 (Obsidian + Discord). Right only creates
+a new workspace when the current one has a window — from an empty rightmost
+workspace it is a no-op, so you don't shuffle one empty workspace for another.
 
 Usage: gesture-workspace.py left|right   (bound via bindgesture)
 """
@@ -81,13 +81,13 @@ def main():
     m = re.fullmatch(r"(\d+)", ws_name)
     if m:
         target = int(m.group(1)) + (-1 if prev else 1)
-        if target < 1:
-            log("ws-%s: on %s, no previous workspace, ignored" % (direction, ws_name))
+        if target < 0:
+            log("ws-%s: on %s, at the left edge, ignored" % (direction, ws_name))
             return
         # Never spawn a new workspace to the right from an empty one: sway would
         # create it and then destroy the empty workspace we left, so it looks
         # like a no-op with a flicker. Only create when there is a window to
-        # leave behind. See changes.md §34.
+        # leave behind.
         if (not prev and target not in {w["num"] for w in workspaces}
                 and not focused_has_windows(ws_name)):
             log("ws-%s: on empty %s at the right edge, ignored" % (direction, ws_name))

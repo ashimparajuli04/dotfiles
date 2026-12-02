@@ -19,8 +19,8 @@ Scope {
     readonly property color disconnectedColor: "#fb958b" // waybar #network.disconnected
 
     // ---------- geometry ----------
-    // Tuned against the real bar with screenshots — see changes.md §15/§25.
-    // Joined row (§32): rightMargin 71 = 44 (battery) + 27 (battery width),
+    // Tuned against the real bar with screenshots.
+    // Joined row: rightMargin 71 = 44 (battery) + 27 (battery width),
     // so this pill's right edge sits flush against the battery pill. Width is
     // 27 to match the other pills, so every icon sits an even 27px apart.
     readonly property int collapsedWidth: 27

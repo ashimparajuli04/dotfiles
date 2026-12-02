@@ -38,7 +38,17 @@ map("n", "<C-\\>", "<cmd>ToggleTerm<CR>", { desc = "Toggle terminal" })
 map("i", "<C-\\>", "<cmd>ToggleTerm<CR>", { desc = "Toggle terminal" })
 map("t", "<C-\\>", "<cmd>ToggleTerm<CR>", { desc = "Toggle terminal" })
 
-map("t", "<Esc>", [[<C-\><C-n>]], { desc = "Exit terminal mode" })
+-- numbered terminals 1-3
+for i = 1, 3 do
+	map("n", "<C-" .. i .. ">", "<cmd>" .. i .. "ToggleTerm<CR>", { desc = "Terminal " .. i })
+	map("t", "<C-" .. i .. ">", [[<C-\><C-n><cmd>]] .. i .. "ToggleTerm<CR>", { desc = "Terminal " .. i })
+end
+
+-- floating terminal 4
+map("n", "<C-`>", "<cmd>4ToggleTerm direction=float<CR>", { desc = "Float terminal" })
+map("t", "<C-`>", [[<C-\><C-n><cmd>4ToggleTerm direction=float<CR>]], { desc = "Float terminal" })
+
+map("t", "<C-q>", [[<C-\><C-n>]], { desc = "Exit terminal mode" })
 
 map("t", "<C-h>", [[<C-\><C-n><C-w>h]], { desc = "Move to left window" })
 map("t", "<C-j>", [[<C-\><C-n><C-w>j]], { desc = "Move to bottom window" })

@@ -6,6 +6,7 @@ systemd/user/*.wants/
 # --- secrets ---
 vdirsyncer/*-password
 mpd-lyricsd/config.toml
+gtasks/credentials.json
 
 # --- local venv for the lyrics scripts ---
 scripts/.venv/

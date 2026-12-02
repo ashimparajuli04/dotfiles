@@ -19,8 +19,8 @@ Scope {
     readonly property color accent: "#81a1c1"   // waybar #bluetooth
 
     // ---------- geometry ----------
-    // Tuned against the real bar with screenshots — see changes.md §15/§25.
-    // Joined row (§32): rightMargin 98 = 71 (wifi) + 27 (wifi width), so
+    // Tuned against the real bar with screenshots.
+    // Joined row: rightMargin 98 = 71 (wifi) + 27 (wifi width), so
     // this pill's right edge sits flush against the wifi pill.
     readonly property int collapsedWidth: 27
     readonly property int rightMargin: 89       // screen right edge → window right edge

@@ -4,7 +4,7 @@
 #
 # Read `man 5 sway` for a complete reference.
 #
-# New Wave rice additions at the bottom - see /home/ashim/changes.md
+# New Wave rice additions at the bottom
 
 ### Variables
 #
@@ -138,6 +138,12 @@ output * bg /home/ashim/Pictures/wallpapers/newwave-1.png fill
     bindsym $mod+Shift+8 move container to workspace number 8
     bindsym $mod+Shift+9 move container to workspace number 9
     bindsym $mod+Shift+0 move container to workspace number 10
+    # Special workspace "0": the leftmost workspace, holding Obsidian + Discord
+    # (assigned + auto-launched below). Sway sorts digit-leading workspace names
+    # numerically per output, so "0" sits left of workspace 1; the renumbering
+    # in sway/scripts/workspace-manager.py deliberately skips it.
+    bindsym $mod+grave workspace number 0
+    bindsym $mod+Shift+grave move container to workspace number 0
     # Note: workspaces can have any name you want, not just numbers.
     # We just use 1-10 as the default.
 #
@@ -273,7 +279,7 @@ bindgesture swipe:4:down exec ~/.config/sway/scripts/gesture-move.py down
 include /etc/sway/config.d/*
 
 # NEW WAVE ---------------------------------------------------------------------
-# Ported from https://github.com/LoneWolf4713/new-wave (see /home/ashim/changes.md)
+# Ported from https://github.com/LoneWolf4713/new-wave
 
 # Touchpad Click --
 input "type:touchpad" {
@@ -292,29 +298,34 @@ input "type:keyboard" {
     xkb_options custom:ralt_super
 }
 
-# Focus On Click, Not Hover:
-# Sway's default is `yes` (focus follows the mouse pointer), so simply moving
-# the pointer over a window steals focus. `no` makes focus change only on
-# click. Clicking an unfocused window still focuses it AND forwards the click
-# to the app in the same press, so no click is swallowed.
-focus_follows_mouse no
+# Focus On Hover, Not Click:
+# `yes` makes focus follow the mouse pointer (sway's default), so simply moving
+# the pointer over a window focuses it without clicking. Clicking an unfocused
+# window still focuses it AND forwards the click to the app in the same press,
+# so no click is swallowed. Set to `no` for click-to-focus instead.
+focus_follows_mouse yes
 
 # Gaps And No Borders:
 # NOTE (sway 1.12): "inner" spaces each window (including workspace edges),
 # "outer" is ADDITIONAL workspace spacing -> edge gap = inner + outer.
-# Tuned per user request: 6px edges / 6px between windows, top gap matched
-# to the Waybar pills (margin-top 1 + 5px pill margin). See ~/changes.md.
+# Tuned per user request: 6px edges / 6px between windows. The TOP edge is
+# pulled in to 3px (inner 6 + outer top -3) so the gap below the Waybar pills
+# is 3px, matching the 3px above them (bar margin-top 1 + 2px pill margin).
+# Sides/bottom stay 6px; between-window spacing is inner-only, so the top
+# outer adjustment doesn't touch it.
 gaps inner 6
 gaps outer 0
+gaps top -3
 # Focused-window cue: a solid 2px ring on the focused tile only. Sway has no
 # rounded corners / gradient / focus animation, so this cannot look like
 # Hyprland. The unfocused borders are fully transparent (alpha 0) so tiles stay
-# gapless-looking and only the focused one is outlined. `smart_borders on`
-# leaves a lone window on a workspace unframed - a ring appears only when there
-# are 2+ windows to tell apart. Muted lavender #A79BC8 is Theme.muted.
+# gapless-looking and only the focused one is outlined. `smart_borders off` so
+# the ring is drawn on EVERY focused window, including a lone one on a
+# workspace (`on` would leave a single window unframed). Muted lavender
+# #A79BC8 is Theme.muted.
 default_border pixel 2
 default_floating_border pixel 2
-smart_borders on
+smart_borders off
 client.focused          #A79BC8 #A79BC8 #FFFFFF #A79BC8 #A79BC8
 client.focused_inactive #00000000 #00000000 #FFFFFF #00000000 #00000000
 client.unfocused        #00000000 #00000000 #FFFFFF #00000000 #00000000
@@ -335,12 +346,29 @@ exec_always {
     gsettings set $gnome-schema font-name 'SF Pro Display'
 }
 
+# Secret Service (libsecret): sway identifies as no desktop environment, so Electron
+# apps (e.g. VS Code) can't auto-detect a keyring and warn "OS keyring couldn't be
+# identified". gnome-keyring provides org.freedesktop.secrets and is D-Bus activatable;
+# the empty-password login keyring is unlocked here (password read from stdin) so it
+# never prompts for a GUI unlock. The pgrep guard keeps `swaymsg reload` from spawning
+# a duplicate daemon. Apps are pointed at it via ~/.config/code-flags.conf.
+exec --no-startup-id pgrep -x gnome-keyring-d >/dev/null || echo | gnome-keyring-daemon --unlock --components=secrets
+
 # MPD / Music Setup:
 # mpd is started by the systemd user service 'mpd.service' (systemctl --user enable --now mpd)
 # exec --no-startup-id mpd
 exec --no-startup-id bash /home/ashim/.config/mpd/mpd-notify
 # mpd-lyricsd is managed by the systemd user service 'mpd-lyricsd.service' (auto-restarts)
 assign [app_id="Spotify"] workspace number 4
+
+# Special workspace "0": Obsidian + Discord live here. `assign` moves the
+# windows without stealing focus, so they open on 0 when launched manually.
+# They are intentionally NOT auto-started at login anymore. The number is
+# exempt from the renumbering done by sway/scripts/workspace-manager.py.
+assign [app_id="md.obsidian.Obsidian"] workspace number 0
+assign [app_id="discord"] workspace number 0
+# exec --no-startup-id obsidian
+# exec --no-startup-id discord
 # rmpc is no longer auto-started or pinned to workspace 3 — the Quickshell
 # music widget (cover-art click → library/queue) replaces it. rmpc stays
 # installed; launch it manually from a terminal if you ever want the TUI.
@@ -349,8 +377,9 @@ assign [app_id="Spotify"] workspace number 4
 bindsym $mod+m exec qs ipc call music toggle
 
 # Mod+Shift+V: toggle the Quickshell clipboard popover (cliphist-backed).
-# Stays until you click outside or hit Esc. The pill itself is drawn by Waybar
-# (custom/clipboard, left-click) between the workspace dots and the music pill.
+# Stays until you click outside or hit Esc. The pill itself is drawn by
+# Quickshell (quickshell/ClipboardPill.qml, left-click) in the right cluster
+# between the CPU/RAM pill and the brightness pill.
 # ($mod+v is taken by `splitv` above, so use Shift.)
 bindsym $mod+Shift+v exec qs ipc call clipboard toggle
 
@@ -375,6 +404,14 @@ exec --no-startup-id ~/.config/sway/scripts/workspace-manager.py
 # to move the bar to the chosen main display.
 exec --no-startup-id ~/.local/bin/waybar-output eDP-1 --wait-mpd
 
+# Monitor arrangement: `swaymsg reload` re-applies output config and drops the
+# runtime positions, so wlroots re-places the outputs side-by-side and the layout
+# chosen in the display wizard is lost. bin/display-restore re-reads
+# ~/.local/state/newwave/displays.json and re-issues the positions; running it
+# as `exec_always` restores the arrangement on every reload (Quickshell also
+# applies it once when the shell boots). See bin/display-restore.
+exec_always --no-startup-id ~/.local/bin/display-restore
+
 # Quickshell (Bluetooth / Wi-Fi / Sound / Power popovers, toggled from the Waybar icons):
 # Launched through bin/quickshell-watchdog, which starts it and relaunches it if
 # it wedges. The watchdog sets QSG_RHI_BACKEND=opengl (the RHI to use) and
@@ -397,3 +434,12 @@ bindsym F3 exec brightnessctl set 5%+
 # spawns `kitty --class btop -e btop`). Float it centred so it reads as a
 # popover rather than taking a tile.
 for_window [app_id="btop"] floating enable, resize set 960 620, move position center
+
+# Zen/Firefox picture-in-picture: float it instead of tiling. The PiP window
+# shares app_id "zen" with the main browser, so match on its fixed title
+# (Firefox always names it exactly "Picture-in-Picture"). Pin it to 640x360
+# centred and make it sticky so it follows across workspaces — the size/
+# position override Firefox's own remembered geometry, so every PiP opens the
+# same way. `floating enable` must come first: resize/position/sticky only
+# apply to a floating container.
+for_window [app_id="zen" title="^Picture-in-Picture$"] floating enable, resize set 640 360, move position center, sticky enable

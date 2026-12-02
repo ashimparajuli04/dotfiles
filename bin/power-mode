@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# power-mode — Low Power Mode for the AMD Ryzen 3500U.
+# power-mode — power tiers for the AMD Ryzen 3500U (Picasso) APU.
 #
 #   on            tier 1: boost off, every core capped to 1.4 GHz
 #   off           everything off: freq cap off + APU power limits restored
@@ -9,6 +9,11 @@
 #   limit-off     restore the APU limits captured when tier 2 was enabled
 #   status        print "on" or "off" for tier 1
 #   limit-status  print "on" or "off" for tier 2
+#   perf-on       maximum performance: boost on, "performance" governor at
+#                 max freq, AMD GPU DPM profile_peak, ryzenadj max-performance
+#   perf-off      undo perf-on (governor/freq + GPU DPM restored)
+#   perf-status   print "on" or "off" for max performance
+#   temps         read-only: print "cpu=<C> nvme=<C>" (hwmon, no root needed)
 #
 # Tier 2 caps the whole APU (CPU + Vega iGPU) at 6/8/10 W
 # (STAPM / PPT slow / PPT fast). The stock limits are captured to
@@ -17,7 +22,7 @@
 # so a reboot resets everything to firmware defaults.
 #
 # Driven by the Quickshell battery panel (BatteryPanel.qml) through
-# passwordless sudo. See changes.md §25/§26.
+# passwordless sudo.
 
 set -euo pipefail
 
@@ -36,6 +41,12 @@ policies() {
     ls -d "$CPUFREQ"/policy* 2>/dev/null || true
 }
 
+# amdgpu performance-level knobs — one per DRM card, but only the iGPU
+# exposes this file on this machine.
+dpm_levels() {
+    ls /sys/class/drm/card*/device/power_dpm_force_performance_level 2>/dev/null || true
+}
+
 # Best effort: a machine without a given knob should not make the whole
 # toggle fail halfway through.
 write() {
@@ -43,6 +54,7 @@ write() {
 }
 
 low_on() {
+    perf_off
     write 0 "$BOOST"
     local p
     for p in $(policies); do
@@ -115,17 +127,115 @@ limit_is_on() {
     [ -f "$STATE" ]
 }
 
+# ---------- tier 3: maximum performance ----------
+# The opposite of tier 1: boost on, every core pinned to the "performance"
+# governor at its top frequency, and the AMD iGPU forced to its peak DPM
+# profile. Fans and RAM clocks are managed by the EC/firmware and cannot be
+# touched from userspace here.
+
+GPU_DPM_SAVED=$STATE_DIR/gpu-dpm
+
+gpu_perf_on() {
+    local f first=""
+    for f in $(dpm_levels); do
+        [ -n "$first" ] || first=$f
+    done
+    if [ -n "$first" ]; then
+        mkdir -p "$STATE_DIR"
+        [ -f "$GPU_DPM_SAVED" ] || cat "$first" > "$GPU_DPM_SAVED" 2>/dev/null || true
+    fi
+    for f in $(dpm_levels); do
+        write profile_peak "$f"
+    done
+}
+
+gpu_perf_off() {
+    local f v=auto
+    if [ -f "$GPU_DPM_SAVED" ]; then
+        v=$(cat "$GPU_DPM_SAVED" 2>/dev/null) || v=auto
+    fi
+    for f in $(dpm_levels); do
+        write "$v" "$f"
+    done
+    rm -f "$GPU_DPM_SAVED"
+}
+
+perf_on() {
+    low_off; limit_off       # clear the low tiers first
+    write 1 "$BOOST"
+    local p
+    for p in $(policies); do
+        write "$(cat "$p/cpuinfo_max_freq")" "$p/scaling_max_freq"
+        write performance "$p/scaling_governor"
+    done
+    gpu_perf_on
+    if command -v ryzenadj >/dev/null 2>&1; then
+        ryzenadj --max-performance >/dev/null 2>&1 || true
+    fi
+}
+
+perf_off() {
+    local p
+    for p in $(policies); do
+        write "$(cat "$p/cpuinfo_max_freq")" "$p/scaling_max_freq"
+        write "$GOVERNOR" "$p/scaling_governor"
+    done
+    gpu_perf_off
+}
+
+perf_is_on() {
+    local first gov boost dpm
+    first=$(policies | head -n 1)
+    [ -n "$first" ] || return 1
+    gov=$(cat "$first/scaling_governor" 2>/dev/null || true)
+    [ "$gov" = "performance" ] || return 1
+    boost=$(cat "$BOOST" 2>/dev/null || echo 1)
+    [ "$boost" = "1" ] || return 1
+    dpm=$(dpm_levels | head -n 1)
+    if [ -n "$dpm" ]; then
+        [ "$(cat "$dpm" 2>/dev/null)" = "profile_peak" ] || return 1
+    fi
+    return 0
+}
+
+# ---------- thermals ----------
+# Read-only hwmon lookup by chip name (hwmonN numbers are not stable across
+# boots). Prints degrees Celsius, or "-" when a sensor is absent.
+temp_c() {
+    local v
+    v=$(cat "$1" 2>/dev/null) || return 0
+    [ -n "$v" ] || return 0
+    echo $(( v / 1000 ))
+}
+
+temps() {
+    local h name cpu= nvme=
+    for h in /sys/class/hwmon/hwmon*; do
+        [ -r "$h/name" ] || continue
+        name=$(cat "$h/name")
+        case "$name" in
+            k10temp) [ -n "$cpu" ]  || cpu=$(temp_c "$h/temp1_input") ;;
+            nvme)    [ -n "$nvme" ] || nvme=$(temp_c "$h/temp1_input") ;;
+        esac
+    done
+    printf 'cpu=%s nvme=%s\n' "${cpu:--}" "${nvme:--}"
+}
+
 case "${1:-status}" in
     on)           low_on ;;
-    off)          low_off; limit_off ;;
+    off)          low_off; limit_off; perf_off ;;
     toggle)       if is_on; then low_off; limit_off; else low_on; fi ;;
     max)          low_on; limit_on ;;
     limit-on)     limit_on ;;
     limit-off)    limit_off ;;
+    perf-on)      perf_on ;;
+    perf-off)     perf_off ;;
     status)       if is_on; then echo on; else echo off; fi ;;
     limit-status) if limit_is_on; then echo on; else echo off; fi ;;
+    perf-status)  if perf_is_on; then echo on; else echo off; fi ;;
+    temps)        temps ;;
     *)
-        echo "usage: power-mode {on|off|toggle|max|limit-on|limit-off|status|limit-status}" >&2
+        echo "usage: power-mode {on|off|toggle|max|limit-on|limit-off|perf-on|perf-off|status|limit-status|perf-status|temps}" >&2
         exit 2
         ;;
 esac

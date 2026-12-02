@@ -24,12 +24,11 @@ Scope {
     // Icon-only, snug like the bluetooth/battery pills. collapsedWidth
     // should match the Waybar spacer slot width set in style.css
     // (#custom-brightness); rightMargin is measured from the screen's
-    // right edge. The row is joined flush now (changes.md §32):
+    // right edge. The row is joined flush now:
     // rightMargin 152 puts this pill's right edge against the sound
     // pill's left edge. This is the LEFT CAP of the icon row — the CPU/RAM
     // pill is a separate, gapped pill to its left now — so it is rounded on
-    // the left and square on the right. Tuned with screenshots — see
-    // changes.md §28.
+    // the left and square on the right. Tuned with screenshots.
     readonly property int collapsedWidth: 27
     // Hugs the expanded content: 7 (left pad) + 104 (slider) + 5 (gap)
     // + 13 (icon) + 7 (right pad). Was 172, which left ~42px of dead space
@@ -48,7 +47,7 @@ Scope {
     // Material Design brightness glyphs (nf-md-brightness_1 … _7): the
     // sun grows its rays as brightness rises. Plane-15 codepoints use
     // surrogate pairs — a 5-hex-digit \u escape is invalid in JS and
-    // truncates to a 4-digit glyph + a literal character (changes.md §26).
+    // truncates to a 4-digit glyph + a literal character.
     readonly property var iconGlyphs: ["\udb80\udcda", "\udb80\udcdb", "\udb80\udcdc",
         "\udb80\udcdd", "\udb80\udcde", "\udb80\udcdf", "\udb80\udce0"]
     readonly property string iconGlyph: {

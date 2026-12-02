@@ -11,18 +11,18 @@ import Quickshell.Wayland
 // alert words / ≤50 % percentage (BatteryAlert.forceExpand).
 //
 // Geometry: sits on the transparent `custom/battery` Waybar spacer (right edge
-// pinned at x=1876). The row is joined flush now (changes.md §32): this pill
+// pinned at x=1876). The row is joined flush now: this pill
 // abuts the wifi pill on the left and the powermenu continues on the right.
 // While it expands (alerts) it pushes the wifi pill (and everything left of
-// it) via PillBus. See changes.md §22.
+// it) via PillBus.
 Scope {
     id: root
 
     // ---------- geometry ----------
-    // Tuned against the real bar with screenshots — see changes.md §25.
+    // Tuned against the real bar with screenshots.
     // Snug icon-only pill (same size as the bluetooth pill). The right edge
     // reaches x=1876; the left edge (1849) abuts the wifi pill: joined row,
-    // changes.md §32. rightMargin is 7px more than the old flush value so the
+    // rightMargin is 7px more than the old flush value so the
     // battery→powermenu icon gap matches the row's even 27px spacing.
     readonly property int collapsedWidth: 27
     readonly property int rightMargin: 35       // screen right edge → window right edge
@@ -133,7 +133,7 @@ Scope {
             anchors.right: parent.right
             height: root.pillHeight
             width: root.expanded ? root.expandedWidth : root.collapsedWidth
-            // Joined row (changes.md §32): square corners on both sides —
+            // Joined row: square corners on both sides —
             // the wifi pill abuts on the left, the powermenu continues to
             // the right.
             radius: 0

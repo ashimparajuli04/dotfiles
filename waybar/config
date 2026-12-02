@@ -12,7 +12,6 @@
     "spacing": 0,
     "modules-left": [
         "sway/workspaces",
-        "custom/clipboard",
         "sway/mode",
         "custom/weather",
         "group/music"
@@ -41,53 +40,62 @@
     // Invisible slot holder for the Quickshell system tray (TrayWidget.qml
     // draws the tray icons on top of it). A fixed min-width in style.css
     // reserves room so the Discord voice pill to its left stays clear of
-    // the tray. Supersedes the §35 trayshift FIFO hack; see changes.md §36.
+    // the tray. Supersedes the old trayshift FIFO hack.
     "custom/tray": {
         "format": " ",
         "tooltip": false
     },
     // Invisible slot holder for the Quickshell brightness pill
-    // (BrightnessPill.qml renders on top of this). See changes.md §13.
+    // (BrightnessPill.qml renders on top of this).
     "custom/brightness": {
         "format": " ",
         "tooltip": false
     },
     // Invisible slot holder for the Quickshell CPU/RAM pill
-    // (ResourcePill.qml renders on top of this). It is its own standalone pill
-    // now, hugging its content (~97px) and separated from the icon row on its
-    // right by a 10px gap; a fixed min-width in style.css reserves its
-    // footprint. Left-click opens btop in a floating kitty window.
+    // (ResourcePill.qml renders on top of this). It is its own standalone pill,
+    // hugging its content (~97px) and separated from the clipboard pill on its
+    // right by a 10px gap (the clipboard pill in turn has a 10px gap to the
+    // icon row); a fixed min-width in style.css reserves its footprint.
+    // Left-click opens btop in a floating kitty window.
     "custom/system": {
         "format": " ",
         "tooltip": false
     },
     // Invisible slot holder for the Quickshell sound pill (SoundPill.qml).
-    // See changes.md §14.
     "custom/sound": {
         "format": " ",
         "tooltip": false
     },
     // Invisible slot holder for the Quickshell bluetooth pill
-    // (BluetoothPill.qml renders on top of this). See changes.md §15.
+    // (BluetoothPill.qml renders on top of this).
     "custom/bluetooth": {
         "format": " ",
         "tooltip": false
     },
     // Invisible slot holder for the Quickshell wifi pill (WifiPill.qml).
-    // See changes.md §15.
     "custom/wifi": {
         "format": " ",
         "tooltip": false
     },
     // Only workspaces that actually exist are shown; sway destroys an empty
     // workspace once it loses focus and sway/scripts/workspace-manager.py
-    // renumbers the survivors to 1..N. No persistent-workspaces here.
+    // renumbers the survivors to 1..N. Workspace "0" is the exception: it is
+    // the special Obsidian + Discord workspace, always leftmost. `format` is
+    // {icon} so that one button can render a star (format-icons "0") while
+    // every other workspace stays a plain dot (empty `default`). The
+    // persistent-workspaces entry keeps the star visible if both apps close.
     "sway/workspaces": {
-        "format": "",
-        "format-icons": {},
+        "format": "{icon}",
+        "format-icons": {
+            "0": "\uDB81\uDCCE",
+            "default": ""
+        },
+        "persistent-workspaces": {
+            "0": []
+        },
         "all-outputs": true
     },
-    // Sway mode indicator: sits in the left cluster between the clipboard pill
+    // Sway mode indicator: sits in the left cluster between the workspace dots
     // and the weather pill. Shows the active mode name (e.g. "resize" after
     // Mod+r); Waybar hides it automatically while the default mode is active,
     // so it reserves no space when idle. See sway/config `mode "resize"`.
@@ -97,7 +105,7 @@
     // Invisible slot holder for the Quickshell battery pill
     // (BatteryPill.qml draws on top of it; BatteryPanel.qml is the
     // popover). Charge glyphs/colours now live in BatteryState.qml at
-    // ~/.config/quickshell/BatteryState.qml. See changes.md §22.
+    // ~/.config/quickshell/BatteryState.qml.
     "custom/battery": {
         "format": " ",
         "tooltip": false
@@ -108,16 +116,6 @@
         "on-click": "qs ipc call powermenu toggle"
     },
 
-  // Clipboard pill, drawn by Waybar itself (NOT a Quickshell overlay) so it is
-  // laid out — and animated — in step with the workspaces module, with no
-  // position tracking. Lives in the LEFT cluster between the workspace dots
-  // and the weather/music pills. Left-click toggles the Quickshell popover
-  // (ClipboardPanel.qml); `qs ipc call clipboard toggle` (Mod+Shift+V) does too.
-  "custom/clipboard": {
-    "format": "\uDB80\uDD4D",
-    "tooltip": false,
-    "on-click": "qs ipc call clipboard toggle"
-  },
   "custom/weather": {
     "format": "{}",
     "format-alt": "{alt}",

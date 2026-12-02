@@ -19,8 +19,8 @@ Scope {
     readonly property color mutedColor: "#fb958b"
 
     // ---------- geometry ----------
-    // Tuned against the real bar with screenshots — see changes.md §14/§25/§28.
-    // Joined row (§32): rightMargin 125 = 98 (bluetooth) + 27 (its width),
+    // Tuned against the real bar with screenshots.
+    // Joined row: rightMargin 125 = 98 (bluetooth) + 27 (its width),
     // so this pill's right edge sits flush against the bluetooth pill.
     readonly property int collapsedWidth: 27
     readonly property int rightMargin: 116      // screen right edge → window right edge
@@ -32,12 +32,12 @@ Scope {
     readonly property bool muted: (root.sink && root.sink.audio) ? root.sink.audio.muted : false
 
     // Never display more than 100%: above that is over-amplification the
-    // UI should not offer (see changes.md §27).
+    // UI should not offer.
     readonly property real shownFraction: Math.max(0, Math.min(1, root.volume))
     readonly property int shownPercent: Math.round(root.shownFraction * 100)
 
     // Keep live bindings on the displayed node: untracked nodes may not
-    // push property updates (see changes.md §11).
+    // push property updates.
     PwObjectTracker {
         objects: root.sink ? [root.sink] : []
     }

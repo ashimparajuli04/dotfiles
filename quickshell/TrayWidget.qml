@@ -6,17 +6,17 @@ import Quickshell.Wayland
 // The system tray (Discord, qBittorrent, …) re-created as a Quickshell
 // overlay so it lives on the SAME animation clock as the hover-expanding
 // pills. Waybar's native `tray` module used to be shoved left by a FIFO-fed
-// spacer (the old §35 trayshift hack): discrete 10px Waybar relayouts that
+// spacer (the old trayshift hack): discrete 10px Waybar relayouts that
 // stepped and lagged behind the smooth QML pill animation. Now the tray is
 // just another Quickshell pill pushed by PillBus.reach, so a hover expansion
-// slides it left in one smooth motion. See changes.md §36.
+// slides it left in one smooth motion.
 //
 // Geometry: sits on the transparent `custom/tray` Waybar spacer, immediately
 // left of the CPU/RAM (system) pill. Its right edge is pinned `rightMargin`
 // from the screen's right edge and it slides left by PillBus.reach, exactly
 // like BrightnessPill.qml.
 //
-// Caveats (documented in changes.md §36):
+// Caveats:
 //  * SNI-only — legacy XEmbed tray icons will not appear (Waybar's tray
 //    could host those). Everything on this machine (Discord, qBittorrent)
 //    is SNI.
@@ -27,11 +27,12 @@ Scope {
     id: root
 
     // ---------- geometry ----------
-    // The system (CPU/RAM) pill now hugs its content (~97px wide, right edge at
-    // 180), so its collapsed left edge is 277px from the screen's right edge;
-    // 287 leaves the same 10px gap the old Waybar `#tray { margin-right: 10px }`
-    // had.
-    readonly property int rightMargin: 287
+    // The system (CPU/RAM) pill hugs its content (~97px wide, right edge at
+    // 217 now that the clipboard pill is inserted between it and the icon row;
+    // see ResourcePill.qml / ClipboardPill.qml), so its collapsed left edge is
+    // ~314px from the screen's right edge; 324 leaves the same 10px gap the old
+    // Waybar `#tray { margin-right: 10px }` had.
+    readonly property int rightMargin: 324
     readonly property int pillHeight: 24
     readonly property int iconSize: 16
     readonly property int iconSpacing: 6

@@ -39,6 +39,7 @@ PACMAN_PKGS=(
   cliphist
   papirus-icon-theme
   bluez bluez-utils quickshell cava rmpc khal vdirsyncer uv
+  gnome-keyring  # provides org.freedesktop.secrets (libsecret) for Electron/VS Code
   ttf-jetbrains-mono-nerd ttf-iosevka-nerd ttf-material-icons
   ttf-material-design-icons-extended
   python-requests python-unidecode python-jinja
@@ -53,7 +54,7 @@ AUR_PKGS=(bibata-cursor-theme-bin ryzenadj-git ryzen_smu-dkms-git wl-mirror)
 CONFIG_DIRS=(
   kitty nvim gtk-3.0 gtk-4.0 khal mpd
   mpd-lyricsd quickshell rmpc rofi sway systemd vdirsyncer
-  waybar xkb
+  waybar xkb gtasks
 )
 
 # "path-inside-repo|destination"
@@ -62,7 +63,9 @@ EXTRA_LINKS=(
   "bin/power-mode|$HOME/.local/bin/power-mode"
   "bin/quickshell-watchdog|$HOME/.local/bin/quickshell-watchdog"
   "bin/waybar-output|$HOME/.local/bin/waybar-output"
+  "bin/display-restore|$HOME/.local/bin/display-restore"
   "bin/bluetooth-autoconnect|$HOME/.local/bin/bluetooth-autoconnect"
+  "bin/gtasks|$HOME/.local/bin/gtasks"
   "icons/vinyl.svg|$HOME/.local/share/icons/vinyl.svg"
   "icons/Flat-Remix-Blue-Dark|$HOME/.local/share/icons/Flat-Remix-Blue-Dark"
   "fonts/newwave|$HOME/.local/share/fonts/newwave"
@@ -218,9 +221,10 @@ for unit in mpd.service mpd-lyricsd.service cliphist-watch.service vdirsyncer.ti
   fi
 done
 
-step "Low Power Mode sudo rule"
-# The Quickshell battery panel (BatteryPanel.qml) flips CPU boost/freq caps
-# through bin/power-mode; allow just that script without a password prompt.
+step "Power mode sudo rule"
+# The Quickshell battery panel (BatteryPanel.qml) flips the power tiers — CPU
+# boost/freq caps, the ryzenadj APU cap, and max performance — through
+# bin/power-mode; allow just that script without a password prompt.
 POWER_RULE="$(id -un) ALL=(root) NOPASSWD: $HOME/.local/bin/power-mode"
 if command -v sudo >/dev/null && command -v visudo >/dev/null; then
   tmp="$(mktemp)"
@@ -229,11 +233,11 @@ if command -v sudo >/dev/null && command -v visudo >/dev/null; then
     sudo install -m 440 -o root -g root "$tmp" /etc/sudoers.d/rice-power-mode
     say "installed /etc/sudoers.d/rice-power-mode"
   else
-    say "could not validate sudoers rule — Low Power Mode will ask for a password"
+    say "could not validate sudoers rule — the power modes will ask for a password"
   fi
   rm -f "$tmp"
 else
-  say "no sudo/visudo — Low Power Mode will ask for a password"
+  say "no sudo/visudo — the power modes will ask for a password"
 fi
 
 step "ryzen_smu module autoload"

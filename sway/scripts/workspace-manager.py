@@ -14,6 +14,11 @@ Supersedes workspace-compact.py. It does two related jobs:
    slid in at the front and pinned to the external. Unplugging it collapses the
    numbers back down (2,3,4 -> 1,2,3).
 
+3. The special workspace "0" (Obsidian + Discord; assigned and launched from
+   sway/config) is exempt from both: it keeps its number and is pushed back to
+   the main display if it ever lands on the external, so the external stays
+   reserved for workspace 1.
+
 The main display can still focus workspace 1; because workspace 1 lives on the
 external, doing so moves keyboard focus to the external (sway keeps one
 workspace per output, so this is not a true mirror).
@@ -47,6 +52,9 @@ STATE = os.path.join(
 )
 INTERNAL = "eDP-1"
 NUMERIC = re.compile(r"\d+$")
+# The special workspace named "0" holds Obsidian + Discord and is always the
+# leftmost; it is never renumbered and never pinned to the external display.
+SPECIAL = "0"
 TMP_PREFIX = "nw-tmp-"
 DEBOUNCE = 0.2  # seconds to coalesce a burst of events into one pass
 
@@ -85,6 +93,17 @@ def active_outputs():
     outs = [o["name"] for o in _json(["-t", "get_outputs"])
             if o.get("active") and o.get("name")]
     return sorted(outs)
+
+
+def is_numbered(ws):
+    """A workspace the manager may renumber: numeric, but not the special one."""
+    name = ws.get("name", "")
+    return bool(NUMERIC.match(name)) and name != SPECIAL
+
+
+def numbered(all_ws):
+    """The renumberable workspaces, ordered by their current number."""
+    return sorted((w for w in all_ws if is_numbered(w)), key=lambda w: w["num"])
 
 
 def is_headless(name):
@@ -183,13 +202,27 @@ def reconcile(dry=False):
     global pinned_id
 
     all_ws = get_workspaces()
-    ws = sorted((w for w in all_ws if NUMERIC.match(w.get("name", ""))),
-                key=lambda w: w["num"])
+    ws = numbered(all_ws)
     refocus = next((w["name"] for w in all_ws if w.get("focused")), None)
 
     outs = active_outputs()
     main = resolve_main(outs)
     ext = pick_external(outs, main)
+
+    # The special workspace ("0") belongs on the main display; nudge it back if
+    # a window mapped while the external was focused.
+    if ext is not None:
+        special = next((w for w in all_ws if w["name"] == SPECIAL), None)
+        if special is not None and special["output"] == ext:
+            if dry:
+                log("[dry] move workspace %s off %s" % (SPECIAL, ext))
+            else:
+                swaymsg("workspace", SPECIAL)
+                swaymsg("move", "workspace", "to", "output", main)
+                if refocus:
+                    swaymsg("workspace", refocus)
+                all_ws = get_workspaces()
+                ws = numbered(all_ws)
 
     # External went away: drop the empty pinned workspace it left behind so the
     # rest collapse back down (2,3,4 -> 1,2,3).
@@ -198,8 +231,7 @@ def reconcile(dry=False):
         if pin is not None and pin["name"] not in nonempty_workspaces() and not dry:
             destroy_empty(pin)
             all_ws = get_workspaces()
-            ws = sorted((w for w in all_ws if NUMERIC.match(w.get("name", ""))),
-                        key=lambda w: w["num"])
+            ws = numbered(all_ws)
         pinned_id = None
 
     targets = {}
@@ -235,8 +267,7 @@ def reconcile(dry=False):
             if refocus:
                 swaymsg("workspace", refocus)
             all_ws = get_workspaces()
-            ws = sorted((w for w in all_ws if NUMERIC.match(w.get("name", ""))),
-                        key=lambda w: w["num"])
+            ws = numbered(all_ws)
             on_ext = [w for w in ws if w["output"] == ext]
             off = [w for w in ws if w["output"] != ext]
             if not on_ext:

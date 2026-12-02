@@ -3,7 +3,7 @@
 # Weather module wrapper - ported from the New Wave rice.
 # To enable it: get a free OpenWeatherMap API key, put it in
 # ~/.config/waybar/weather.py (line: appid = "...") and set YOUR latitude and
-# longitude below (see ~/changes.md).
+# longitude below.
 
 WEATHER_PATH=$HOME/.config/waybar/weather.py
 

@@ -124,6 +124,29 @@ Scope {
         id: moveProc
     }
 
+    // Quickshell's Pipewire.preferredDefaultAudioSink writes only the
+    // *configured* fallback (default.configured.audio.sink), which WirePlumber
+    // ignores while a user default (default.audio.sink) exists. pactl writes
+    // the user default, so switching actually takes effect.
+    function setDefault(node, isInputDevice) {
+        if (!node || !node.name || defaultProc.running)
+            return
+        // Selecting a device re-sorts the list (default first), which drops
+        // the frame's hover state and would let the preview-close timer shut
+        // the panel. A selection is an explicit interaction: keep it open.
+        PillBus.panelLatched = true
+        defaultProc.command = [
+            "pactl",
+            isInputDevice ? "set-default-source" : "set-default-sink",
+            node.name
+        ]
+        defaultProc.running = true
+    }
+
+    Process {
+        id: defaultProc
+    }
+
     // The panel exists only while open (shell.qml lazy-loads it), so "opened"
     // side effects run in Component.onCompleted. Closing sets panelOpen false,
     // which PillBus mirrors so the LazyLoader tears the panel down.
@@ -275,7 +298,7 @@ Scope {
 
                     ToggleSwitch {
                         checked: (root.defaultSink && root.defaultSink.audio)
-                            ? root.defaultSink.audio.muted : false
+                            ? !root.defaultSink.audio.muted : false
                         enabled: root.defaultSink !== null && root.defaultSink !== undefined
                         onToggled: {
                             if (root.defaultSink && root.defaultSink.audio)
@@ -380,6 +403,9 @@ Scope {
                                     delegate: AudioRow {
                                         node: modelData
                                         isDefault: root.defaultSinkId === modelData.id
+                                        onDefaultRequested: function (node, isInputDevice) {
+                                            root.setDefault(node, isInputDevice)
+                                        }
                                     }
                                 }
                             }
@@ -408,6 +434,9 @@ Scope {
                                         node: modelData
                                         isInput: true
                                         isDefault: root.defaultSourceId === modelData.id
+                                        onDefaultRequested: function (node, isInputDevice) {
+                                            root.setDefault(node, isInputDevice)
+                                        }
                                     }
                                 }
                             }

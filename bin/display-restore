@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+# display-restore — re-apply the saved multi-monitor arrangement.
+#
+# The display wizard (quickshell/Displays.qml) persists each external's layout
+# to ~/.local/state/newwave/displays.json, but sway only applies it when
+# Quickshell boots or on a hotplug. A bare `swaymsg reload` re-applies output
+# config, drops the runtime positions, and wlroots falls back to auto-placement
+# (side-by-side) — which silently loses the arrangement. This re-reads that file
+# and re-issues the same `swaymsg output … position` commands, so it is wired to
+# an `exec_always` in sway/config (those re-run on every reload).
+#
+# NOTE: the geometry here mirrors Displays.qml (applyConfig / startExpand /
+# finishExpand). If the wizard's placement changes, keep this in step.
+#
+# Registered in setup.sh -> EXTRA_LINKS as bin/display-restore |
+# ~/.local/bin/display-restore.
+
+import glob
+import json
+import os
+import subprocess
+import sys
+
+INTERNAL = "eDP-1"
+STATE_DIR = os.path.join(
+    os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
+    "newwave",
+)
+STORE = os.path.join(STATE_DIR, "displays.json")
+
+
+def sway_env():
+    """Return an env with a working SWAYSOCK, or None.
+
+    Mirrors Displays.qml's `swayEnv`: a reload can leave a stale SWAYSOCK in
+    the environment, so re-resolve the live sway socket before trusting it.
+    """
+    sock = os.environ.get("SWAYSOCK")
+    if sock and os.path.exists(sock):
+        if _ping(os.environ):
+            return os.environ
+
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
+    for path in sorted(glob.glob(os.path.join(runtime, "sway-ipc.*.sock"))):
+        env = dict(os.environ, SWAYSOCK=path, I3SOCK=path)
+        if _ping(env):
+            return env
+    return None
+
+
+def _ping(env):
+    try:
+        return subprocess.run(
+            ["swaymsg", "-t", "get_version"],
+            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=2,
+        ).returncode == 0
+    except Exception:
+        return False
+
+
+def main():
+    if not os.path.isfile(STORE):
+        return 0
+
+    env = sway_env()
+    if env is None:
+        return 0
+
+    try:
+        with open(STORE) as fh:
+            configs = json.load(fh)
+    except (OSError, ValueError):
+        return 0
+    if not isinstance(configs, dict) or not configs:
+        return 0
+
+    try:
+        res = subprocess.run(
+            ["swaymsg", "-t", "get_outputs"],
+            env=env, capture_output=True, text=True, timeout=3,
+        )
+        outputs = {o["name"]: o for o in json.loads(res.stdout)}
+    except Exception:
+        return 0
+
+    def sway(*args):
+        # `--` protects negative coordinates (e.g. `position 0 -1080`) from
+        # being read as swaymsg options.
+        subprocess.run(
+            ["swaymsg", "--", *args], env=env,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+
+    def size(name):
+        rect = (outputs.get(name) or {}).get("rect")
+        if not rect:
+            return None
+        return (rect.get("width", 1920), rect.get("height", 1080))
+
+    for name, cfg in configs.items():
+        if not isinstance(cfg, dict):
+            continue
+        mode = cfg.get("mode", "expand")
+
+        if mode == "only-laptop":
+            sway("output", INTERNAL, "enable")
+            sway("output", INTERNAL, "position", "0", "0")
+            if name in outputs:
+                sway("output", name, "disable")
+            continue
+
+        # Every other mode needs the external to be connected right now.
+        if name not in outputs:
+            continue
+
+        if mode == "only-external":
+            sway("output", name, "enable")
+            sway("output", name, "position", "0", "0")
+            sway("output", INTERNAL, "disable")
+            continue
+
+        if mode == "mirror":
+            # wl-mirror survives a reload; just stack both outputs at the origin.
+            sway("output", INTERNAL, "enable")
+            sway("output", INTERNAL, "position", "0", "0")
+            sway("output", name, "enable")
+            sway("output", name, "position", "0", "0")
+            continue
+
+        # expand (default): main at 0,0, the other output on the chosen side.
+        main = cfg.get("main") or INTERNAL
+        other = name if main == INTERNAL else INTERNAL
+        side = cfg.get("side", "right")
+        msize, osize = size(main), size(other)
+        if msize is None or osize is None:
+            continue
+        mw, mh = msize
+        ow, oh = osize
+        if side == "right":
+            x, y = mw, 0
+        elif side == "left":
+            x, y = -ow, 0
+        elif side == "up":
+            x, y = 0, -oh
+        elif side == "down":
+            x, y = 0, mh
+        else:
+            x, y = mw, 0
+        sway("output", main, "enable")
+        sway("output", other, "enable")
+        sway("output", main, "position", "0", "0")
+        sway("output", other, "position", str(x), str(y))
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

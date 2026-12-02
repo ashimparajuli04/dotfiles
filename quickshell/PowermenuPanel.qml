@@ -18,7 +18,7 @@ Scope {
     // Metrics and accent colours are copied from the old adi1090x rofi
     // powermenu theme: centred 800x369 frame, 2x3 icon grid, image side
     // panel. The frame background uses Theme.bg so
-    // it matches every other Quickshell panel. See changes.md §18.
+    // it matches every other Quickshell panel.
     readonly property color bg: Theme.bg
     readonly property color bgAlt: "#281657"
     readonly property color fg: "#FFFFFF"
@@ -39,7 +39,7 @@ Scope {
     // monitor's mode/arrangement can be changed without replugging it. It
     // replaced the old Hibernate placeholder tile.
     readonly property var actions: [
-        { name: "Lock", glyph: "\uE98F", command: ["bash", "-c", "swaylock -i ~/Pictures/wallpapers/newwave-1.png --indicator-radius 70 --inside-color 1e1e2e --inside-clear-color f5c2e7 --inside-wrong-color f38ba8 --ring-color 1e1e2e --ring-clear-color f5c2e7 --ring-ver-color 89b4fa --ring-wrong-color f38ba8 --inside-ver-color 89b4fa --line-clear-color f5c2e7 --line-wrong-color f38ba8 --line-ver-color 89b4fa --font \"SF Pro Display\""] },
+        { name: "Lock", glyph: "\uE98F", command: ["bash", "-c", "swaylock --fingerprint -i ~/Pictures/wallpapers/newwave-1.png --indicator-radius 70 --inside-color 1e1e2e --inside-clear-color f5c2e7 --inside-wrong-color f38ba8 --ring-color 1e1e2e --ring-clear-color f5c2e7 --ring-ver-color 89b4fa --ring-wrong-color f38ba8 --inside-ver-color 89b4fa --line-clear-color f5c2e7 --line-wrong-color f38ba8 --line-ver-color 89b4fa --font \"SF Pro Display\""] },
         { name: "Suspend", glyph: "\uE9A3", command: ["bash", "-c", "mpc -q pause; wpctl set-mute @DEFAULT_AUDIO_SINK@ 1; systemctl suspend"] },
         { name: "Logout", glyph: "\uE991", command: ["swaymsg", "exit"] },
         { name: "Display", glyph: "\udb80\udf79", glyphFont: Theme.fontFamily, kind: "display" },

@@ -25,5 +25,20 @@ return {
 				winblend = 0,
 			},
 		},
+		config = function(_, opts)
+			require("toggleterm").setup(opts)
+
+			-- Always open the floating terminal in terminal (insert) mode instead of
+			-- restoring the mode it was last left in (which is what persist_mode does).
+			local Terminal = require("toggleterm.terminal")
+			local restore_mode = Terminal.Terminal.__restore_mode
+			Terminal.Terminal.__restore_mode = function(self)
+				if self.direction == "float" then
+					self:set_mode(Terminal.mode.INSERT)
+				else
+					restore_mode(self)
+				end
+			end
+		end,
 	},
 }

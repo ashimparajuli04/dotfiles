@@ -5,7 +5,7 @@ import Quickshell.Io
 // lazy-loaded by shell.qml (so they cost ~0 while closed), which means their
 // own IpcHandlers would disappear when unloaded. These handlers live outside
 // the loaders and forward external `qs ipc call <target> …` into PillBus
-// state, which the LazyLoaders watch. See changes.md §39.
+// state, which the LazyLoaders watch.
 //
 // `calendar` is NOT here — CalendarPanel owns an always-visible clock chip and
 // stays eager, so it keeps its own IpcHandler.
@@ -117,8 +117,8 @@ Scope {
 
     // Clipboard: opens the popover, clears the history, or copies an entry by
     // id. The history itself lives in ClipboardHistory.qml. The pill is drawn
-    // by Waybar (#custom/clipboard, left-click) — this handler backs that and
-    // the Mod+Shift+V keybind. The panel closes on an outside click or Esc.
+    // by Quickshell (ClipboardPill.qml, left-click) — this handler backs the
+    // Mod+Shift+V keybind. The panel closes on an outside click or Esc.
     IpcHandler {
         target: "clipboard"
 

@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "CalUtil.js" as CalUtil
+import "GtasksUtil.js" as GtasksUtil
 
 Scope {
     id: root
@@ -33,6 +34,15 @@ Scope {
     property bool popupOpen: false
     property bool syncing: false
     property string syncError: ""
+
+    // Tasks tab (Google Tasks via bin/gtasks). Fetched only while the popup is
+    // open on the Tasks tab, so the helper never runs while the pill is shut.
+    property int popupTab: 0            // 0 = Calendar, 1 = Tasks
+    property var taskItems: []
+    property bool tasksLoading: false
+    property string tasksError: ""
+    readonly property string gtasksBin: (Quickshell.env("HOME") || "/home") + "/.local/bin/gtasks"
+    readonly property var taskSections: GtasksUtil.buildSections(root.taskItems, root.todayStr)
 
     readonly property var khalJsonFields: [
         "title", "start-date", "end-date", "start-time-full", "end-time-full",
@@ -121,6 +131,8 @@ Scope {
         root.cardVisible = false
         closeTimer.stop()
         root.reloadMonth()
+        if (root.popupTab === 1)
+            root.reloadTasks()
     }
 
     function hidePopup() {
@@ -173,6 +185,33 @@ Scope {
         root.syncing = true
         root.syncError = ""
         syncProc.running = true
+    }
+
+    // ---------- tasks (Google Tasks via bin/gtasks) ----------
+    function setTab(i) {
+        root.popupTab = i
+        if (i === 1)
+            root.reloadTasks()
+    }
+
+    function reloadTasks() {
+        root.tasksError = ""
+        root.tasksLoading = true
+        taskProc.running = true
+    }
+
+    function completeTask(listId, taskId) {
+        taskCompleteProc.pendingList = listId
+        taskCompleteProc.pendingTask = taskId
+        taskCompleteProc.running = true
+    }
+
+    function addTask(title) {
+        var t = ("" + title).replace(/^\s+|\s+$/g, "")
+        if (t === "")
+            return
+        taskAddProc.pendingTitle = t
+        taskAddProc.running = true
     }
 
     // ---------- processes ----------
@@ -233,6 +272,60 @@ Scope {
         }
     }
 
+    Process {
+        id: taskProc
+        command: [root.gtasksBin, "list", "--json"]
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.taskItems = GtasksUtil.parseTasks(text)
+                root.tasksLoading = false
+            }
+        }
+
+        stderr: StdioCollector {
+            onStreamFinished: if (text.trim() !== "")
+                root.tasksError = text.trim()
+        }
+
+        onExited: function (exitCode, exitStatus) {
+            root.tasksLoading = false
+            if (exitCode !== 0 && root.tasksError === "")
+                root.tasksError = "gtasks exited " + exitCode
+        }
+    }
+
+    Process {
+        id: taskCompleteProc
+        property string pendingList: ""
+        property string pendingTask: ""
+        command: [root.gtasksBin, "complete", pendingList, pendingTask]
+
+        stderr: StdioCollector {
+            onStreamFinished: if (text.trim() !== "")
+                root.tasksError = text.trim()
+        }
+
+        onExited: function (exitCode, exitStatus) {
+            root.reloadTasks()
+        }
+    }
+
+    Process {
+        id: taskAddProc
+        property string pendingTitle: ""
+        command: [root.gtasksBin, "add", pendingTitle]
+
+        stderr: StdioCollector {
+            onStreamFinished: if (text.trim() !== "")
+                root.tasksError = text.trim()
+        }
+
+        onExited: function (exitCode, exitStatus) {
+            root.reloadTasks()
+        }
+    }
+
     // ---------- timers ----------
     Timer {
         id: clockTimer
@@ -250,8 +343,11 @@ Scope {
         onTriggered: {
             root.refreshClock()
             root.reloadHover()
-            if (root.popupOpen)
+            if (root.popupOpen) {
                 root.reloadMonth()
+                if (root.popupTab === 1)
+                    root.reloadTasks()
+            }
         }
     }
 
@@ -281,6 +377,8 @@ Scope {
         function refresh() { root.doSync() }
         function showcard() { root.openCard() }
         function hidecard() { root.cardVisible = false }
+        function tasks() { root.showPopup(); root.setTab(1) }
+        function calendarTab() { root.showPopup(); root.setTab(0) }
     }
 
     // ---------- clock chip (top bar) ----------

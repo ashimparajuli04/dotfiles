@@ -6,10 +6,11 @@ import Quickshell.Wayland
 // Clipboard history popover, lazy-loaded by shell.qml while
 // PillBus.clipboardOpen is true (so it costs ~0 while closed).
 //
-// It sits under the Waybar-drawn clipboard pill: PillBus.clipboardLeft is the
-// pill's left edge, recomputed from the workspace count (Waybar lays out the
-// pill itself). Opens on a left-click on the pill or Mod+Shift+V; closes on an
-// outside click, Esc, or after picking an entry (unless pinned).
+// It sits under the clipboard pill (ClipboardPill.qml):
+// PillBus.clipboardRightInset is the pill's right edge, measured from the
+// screen's right edge, so the panel is right-anchored under it. Opens on a
+// left-click on the pill or Mod+Shift+V; closes on an outside click, Esc, or
+// after picking an entry (unless pinned).
 Scope {
     id: root
 
@@ -90,14 +91,17 @@ Scope {
 
         anchors {
             top: true
-            left: true
+            right: true
         }
 
         margins {
             top: 30
-            left: panel.screen ? Math.max(4, Math.min(PillBus.clipboardLeft,
-                                                     panel.screen.width - root.panelWidth - 4))
-                               : PillBus.clipboardLeft
+            // Right-anchored under the pill's right edge (published as a
+            // distance from the screen's right edge), but never let the panel
+            // run off the left side of the screen.
+            right: panel.screen ? Math.max(4, Math.min(PillBus.clipboardRightInset,
+                                                      panel.screen.width - root.panelWidth - 4))
+                                : PillBus.clipboardRightInset
         }
 
         implicitWidth: root.panelWidth

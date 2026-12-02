@@ -103,6 +103,25 @@ type = "filesystem"
 path = "~/.calendars/google/chorpatan/"
 fileext = ".ics"
 
+# Routine: the user's own writable calendar. Also edited directly over
+# Google's legacy CalDAV (see AGENTS.md); a sync picks up those changes.
+[pair g_routine]
+a = "g_routine_remote"
+b = "g_routine_local"
+collections = null
+conflict_resolution = "a wins"
+
+[storage g_routine_remote]
+type = "caldav"
+url = "https://www.google.com/calendar/dav/f5205eb8ea0d540d76be376814ded1df1719f54b1179464b403e728f9b3813c5%40group.calendar.google.com/events/"
+username = "ashimparajuli799@gmail.com"
+password.fetch = ["command", "cat", "/home/ashim/.config/vdirsyncer/google-password"]
+
+[storage g_routine_local]
+type = "filesystem"
+path = "~/.calendars/google/routine/"
+fileext = ".ics"
+
 [pair g_holidays_nepal]
 a = "g_holidays_nepal_remote"
 b = "g_holidays_nepal_local"

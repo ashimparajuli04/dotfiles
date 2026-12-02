@@ -15,6 +15,7 @@ when the user says any of these, run the consistency check below.
    every one must be registered in `setup.sh` → `EXTRA_LINKS`.
 3. Never commit secrets or runtime state. Known-ignored: `vdirsyncer/*-password`,
    `mpd-lyricsd/config.toml` (Genius token — see `config.toml.example`),
+   `gtasks/credentials.json` (Google Tasks OAuth refresh token),
    `mpd/mpd.db`, `mpd/state`, `systemd/user/*.wants/`,
    `scripts/.venv/`. Check `git status` after each change; add new junk to
    `.gitignore` instead of committing it.
@@ -32,7 +33,7 @@ when the user says any of these, run the consistency check below.
 - Machine-local / junk: `dconf`, `go`, `pulse`, `procps`, `pavucontrol.ini`,
   `mimeapps.list`, `raffi` (not even installed)
 - Data (not config): `~/.calendars`, `~/.contacts`, `~/Music`,
-  `~/.local/share/lyrics`, `~/.local/share/vdirsyncer`
+  `~/.local/share/vdirsyncer`
 - Backups: `~/.newwave-backup`, `~/.rice-backup-*`
 
 ## Consistency check procedure
@@ -63,8 +64,8 @@ Also scan for newly created dotfiles the rice might use: `~/.config/*`, `~/.xkb`
     rmpc systemd khal vdirsyncer gtk-3.0 2>/dev/null
   ```
   Every referenced path outside the repo is a candidate asset. External
-  *data* dirs (e.g. `~/Music`, `~/.local/share/lyrics`) are intentionally not
-  tracked — leave them, but keep the requirement documented in the configs.
+  *data* dirs (e.g. `~/Music`) are intentionally not tracked — leave them, but
+  keep the requirement documented in the configs.
 - Known asset homes — check for new entries:
   `~/.local/share/fonts`, `~/.local/share/icons`, `~/.themes`,
   `~/Pictures/wallpapers`, `~/.local/bin`
@@ -111,6 +112,7 @@ Restart the affected app (waybar/quickshell) or `swaymsg reload`.
 | `bin/quickshell-watchdog` | `~/.local/bin/quickshell-watchdog` |
 | `bin/waybar-output` | `~/.local/bin/waybar-output` |
 | `bin/bluetooth-autoconnect` | `~/.local/bin/bluetooth-autoconnect` |
+| `bin/gtasks` | `~/.local/bin/gtasks` |
 | `icons/vinyl.svg` | `~/.local/share/icons/vinyl.svg` |
 | `icons/Flat-Remix-Blue-Dark` | `~/.local/share/icons/Flat-Remix-Blue-Dark` |
 | `fonts/newwave` | `~/.local/share/fonts/newwave` |
@@ -128,11 +130,13 @@ cd ~/Programming/dotfiles && ./setup.sh        # add --skip-packages if already 
 - On a machine with a different username/home, `setup.sh` rewrites the hardcoded
   paths in `PATH_FIX_FILES` and re-targets the `gtk-4.0` symlinks. Those
   rewrites are **machine-local** — do not commit them.
-- Still manual after setup: vdirsyncer passwords, Genius token, weather API key.
+- Still manual after setup: vdirsyncer passwords, Genius token, weather API key,
+  Google Tasks OAuth (`gtasks auth --client <client_secret.json>`; see
+  `gtasks/README.md`).
 - External **data** dirs the rice reads but never tracks (populate them or the
   music widgets show no lyrics):
-  - `~/.local/share/lyrics` — synced `<Artist> - <Title>.lrc` files.
-  - `~/Music/.lyrics/lyrics.txt` — Genius plain-text fallback (mpd-lyricsd).
+  - `~/Music/lyrics/` — synced `<Artist> - <Title>.lrc` files and the Genius
+    plain-text fallback `lyrics.txt` (written by mpd-lyricsd).
   - `~/Music` — the MPD library itself.
 
 ## setup.sh flags

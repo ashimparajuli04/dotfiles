@@ -5,10 +5,11 @@ import Quickshell.Wayland
 
 // The CPU + RAM pill, a Quickshell overlay just like the brightness / sound /
 // bluetooth / wifi / battery pills. It sits on the transparent `custom/system`
-// Waybar spacer and is now its OWN standalone, fully-rounded pill: a 10px gap
-// separates it from the icon row to its right (that row reads left → right:
-// brightness · sound · bluetooth · wifi · battery · powermenu; see PillBus.qml).
-// It used to be the left cap of that joined row.
+// Waybar spacer and is its OWN standalone, fully-rounded pill: a 10px gap to
+// its right separates it from the clipboard pill (ClipboardPill.qml), which in
+// turn has a 10px gap to the icon row (that row reads left → right: brightness
+// · sound · bluetooth · wifi · battery · powermenu; see PillBus.qml). It used
+// to be the left cap of that joined row.
 //
 // It does NOT expand on hover (like the wifi/bluetooth pills): both values are
 // always visible. Left-click opens btop in a floating kitty window (app_id
@@ -17,7 +18,7 @@ import Quickshell.Wayland
 // Values are read in-process: /proc/stat (CPU, delta between samples) and
 // /proc/meminfo (MemAvailable/MemTotal), reloaded once a second. No per-second
 // process spawn, matching the brightness pill's sysfs read and the wifi pill's
-// /proc/net/wireless read (see changes.md).
+// /proc/net/wireless read.
 Scope {
     id: root
 
@@ -33,13 +34,14 @@ Scope {
     // content-driven — but it stays constant because the percentage fields are
     // fixed-width (below), so the pill never jiggles.
     //
-    // rightMargin 180 = 170 (the brightness pill's left edge = its 143
-    // rightMargin + 27 width) + 10 (the gap to the icon row), so a 10px gap
-    // sits between this pill and the brightness pill. Tuned with screenshots —
-    // see changes.md.
+    // rightMargin 217 = 170 (the brightness pill's left edge = its 143
+    // rightMargin + 27 width) + 10 (gap to the clipboard pill) + 27 (the
+    // clipboard pill's width) + 10 (gap to this pill), so a 10px gap sits
+    // between this pill and the clipboard pill, and 10px between the clipboard
+    // pill and the brightness pill. Tuned with screenshots.
     readonly property int padH: 7
     readonly property int collapsedWidth: contentRow.implicitWidth + root.padH * 2
-    readonly property int rightMargin: 180      // screen right edge → window right edge
+    readonly property int rightMargin: 217      // screen right edge → window right edge
     readonly property int pillHeight: 24
     // Fixed-width percentage field so "9%" and "99%" don't shift the glyphs.
     // Sized for three monospace characters ("00%") — it only grows on the rare

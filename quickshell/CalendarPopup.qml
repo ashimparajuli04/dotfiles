@@ -61,10 +61,37 @@ PanelWindow {
             anchors.margins: 14
             spacing: 10
 
+            // ---- tabs ----
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                PillButton {
+                    label: "Calendar"
+                    fontFamily: panel.fontFamily
+                    bgColor: panel.popupTab === 0 ? panel.pillHover : panel.pillBg
+                    hoverColor: panel.pillHover
+                    textColor: panel.popupTab === 0 ? panel.textPrimary : panel.textSecondary
+                    onClicked: panel.setTab(0)
+                }
+
+                PillButton {
+                    label: "Tasks"
+                    fontFamily: panel.fontFamily
+                    bgColor: panel.popupTab === 1 ? panel.pillHover : panel.pillBg
+                    hoverColor: panel.pillHover
+                    textColor: panel.popupTab === 1 ? panel.textPrimary : panel.textSecondary
+                    onClicked: panel.setTab(1)
+                }
+
+                Item { Layout.fillWidth: true }
+            }
+
             // ---- header ----
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
+                visible: panel.popupTab === 0
 
                 PillButton {
                     glyph: "\uF053"
@@ -120,6 +147,7 @@ PanelWindow {
             // ---- month grid ----
             CalendarMonth {
                 Layout.fillWidth: true
+                visible: panel.popupTab === 0
                 viewYear: panel.viewYear
                 viewMonth: panel.viewMonth
                 // Grid uses monthEvents only: reloadMonth() already fetches the
@@ -136,11 +164,12 @@ PanelWindow {
                 Layout.fillWidth: true
                 implicitHeight: 1
                 color: panel.cardBorder
+                visible: panel.popupTab === 0
             }
 
             Text {
                 Layout.fillWidth: true
-                visible: panel.syncError !== ""
+                visible: panel.syncError !== "" && panel.popupTab === 0
                 text: panel.syncError
                 color: panel.red
                 font.family: panel.fontFamily
@@ -156,6 +185,7 @@ PanelWindow {
                 contentHeight: popupAgenda.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                visible: panel.popupTab === 0
 
                 CalendarAgenda {
                     id: popupAgenda
@@ -164,6 +194,34 @@ PanelWindow {
                     textSecondary: panel.textSecondary
                     todayColor: panel.red
                     sections: panel.popupSections
+                }
+            }
+
+            // ---- tasks tab ----
+            Flickable {
+                id: tasksFlick
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(tasksTab.implicitHeight, 320)
+                contentWidth: width
+                contentHeight: tasksTab.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                visible: panel.popupTab === 1
+
+                TasksTab {
+                    id: tasksTab
+                    width: tasksFlick.width
+                    fontFamily: panel.fontFamily
+                    textPrimary: panel.textPrimary
+                    textSecondary: panel.textSecondary
+                    todayColor: panel.red
+                    pillBg: panel.pillBg
+                    pillHover: panel.pillHover
+                    sections: panel.taskSections
+                    loading: panel.tasksLoading
+                    errorText: panel.tasksError
+                    onTaskToggled: function (listId, taskId) { panel.completeTask(listId, taskId) }
+                    onTaskAdded: function (title) { panel.addTask(title) }
                 }
             }
         }

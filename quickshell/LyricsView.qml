@@ -7,8 +7,8 @@ import Quickshell.Io
 // elapsed time that drives the progress bar — no polling, no helper process.
 //
 // Port of the former scripts/lyrics-view helper: reads
-// ~/.local/share/lyrics/<stem>.lrc and falls back to the Genius plain text
-// at ~/Music/.lyrics/lyrics.txt.
+// ~/Music/lyrics/<stem>.lrc and falls back to the Genius plain text
+// at ~/Music/lyrics/lyrics.txt.
 Item {
     id: root
 
@@ -101,7 +101,7 @@ Item {
     // Genius plain-text fallback, rewritten by mpd-lyricsd on track change.
     FileView {
         id: fallbackFile
-        path: MusicState.musicDir + "/.lyrics/lyrics.txt"
+        path: MusicState.lyricsDir + "/lyrics.txt"
         watchChanges: true
         printErrors: false
         onTextChanged: root.fallbackText = fallbackFile.text()

@@ -1,0 +1,284 @@
+#!/usr/bin/env bash
+#
+# gtasks — a tiny Google Tasks client for the Quickshell clock pill.
+#
+# Google Tasks speaks a plain OAuth2 REST API that personal @gmail.com
+# accounts can use (unlike Keep, which has no consumer API). This script keeps
+# a refresh token on disk and exchanges it for short-lived access tokens, so
+# the pill never needs a running daemon.
+#
+# Credentials (mode 600, gitignored):
+#   ~/.config/gtasks/credentials.json   client_id + client_secret + refresh_token
+# Access-token cache (not in the repo):
+#   ~/.cache/gtasks/token.json          access_token + expiry
+#
+# Usage:
+#   gtasks auth --client /path/to/client_secret.json
+#   gtasks list [--json]                 incomplete tasks from every list
+#   gtasks lists                         task list ids + titles
+#   gtasks add "Title" [--list ID] [--due YYYY-MM-DD] [--notes TEXT]
+#   gtasks complete <listId> <taskId>
+#   gtasks status
+#
+set -euo pipefail
+
+SCOPE="https://www.googleapis.com/auth/tasks"
+API="https://tasks.googleapis.com/tasks/v1"
+TOKEN_URI="https://oauth2.googleapis.com/token"
+AUTH_URI="https://accounts.google.com/o/oauth2/v2/auth"
+REDIRECT="http://localhost"
+
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/gtasks"
+CRED="$CONFIG_DIR/credentials.json"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/gtasks"
+TOKEN_CACHE="$CACHE_DIR/token.json"
+
+die()  { printf 'gtasks: %s\n' "$*" >&2; exit 1; }
+note() { printf '%s\n' "$*" >&2; }
+
+command -v curl >/dev/null || die "missing dependency: curl"
+command -v jq   >/dev/null || die "missing dependency: jq"
+
+urlenc() { jq -rn --arg x "$1" '$x|@uri'; }
+
+# Read a JSON field from a file, returning empty instead of erroring.
+jfile() { jq -r "$1 // empty" "$2" 2>/dev/null || true; }
+
+# ---------------------------------------------------------------------------
+# Auth
+# ---------------------------------------------------------------------------
+cmd_auth() {
+  local client_json=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --client) client_json="${2:-}"; shift 2 ;;
+      *) die "usage: gtasks auth --client /path/to/client_secret.json" ;;
+    esac
+  done
+  [ -n "$client_json" ] || die "usage: gtasks auth --client /path/to/client_secret.json"
+  [ -f "$client_json" ] || die "no such file: $client_json"
+
+  local cid csec
+  cid=$(jq -r '.installed.client_id // .web.client_id // empty' "$client_json")
+  csec=$(jq -r '.installed.client_secret // .web.client_secret // empty' "$client_json")
+  [ -n "$cid" ] && [ -n "$csec" ] || die "could not read client_id/client_secret from $client_json"
+
+  mkdir -p "$CONFIG_DIR"
+  chmod 700 "$CONFIG_DIR"
+
+  local url
+  url="${AUTH_URI}?client_id=$(urlenc "$cid")&redirect_uri=$(urlenc "$REDIRECT")&response_type=code&scope=$(urlenc "$SCOPE")&access_type=offline&prompt=consent"
+
+  note ""
+  note "1. Open this URL and approve access (make sure the Tasks API is enabled"
+  note "   in the same Cloud project and the consent screen is published):"
+  note ""
+  note "   $url"
+  note ""
+  note "2. The browser will try to open http://localhost and fail — that is"
+  note "   expected. Copy the whole address-bar URL (it contains ?code=...) and"
+  note "   paste it below."
+  note ""
+  printf 'Redirect URL (or just the code): ' >&2
+  local pasted
+  read -r pasted
+
+  local code="$pasted"
+  case "$pasted" in
+    *code=*) code=$(printf '%s' "$pasted" | sed -n 's/.*[?&]code=\([^&]*\).*/\1/p') ;;
+  esac
+  [ -n "$code" ] || die "no authorization code found in that input"
+
+  local resp
+  resp=$(curl -sf "$TOKEN_URI" \
+    -d client_id="$cid" \
+    -d client_secret="$csec" \
+    -d code="$code" \
+    -d grant_type=authorization_code \
+    -d redirect_uri="$REDIRECT") || die "token exchange failed"
+
+  local rt at exp
+  rt=$(printf '%s' "$resp" | jq -r '.refresh_token // empty')
+  at=$(printf '%s' "$resp" | jq -r '.access_token // empty')
+  [ -n "$rt" ] || die "no refresh_token returned — re-run auth and re-approve access"
+
+  jq -n --arg id "$cid" --arg sec "$csec" --arg rt "$rt" \
+    '{client_id:$id, client_secret:$sec, refresh_token:$rt}' > "$CRED"
+  chmod 600 "$CRED"
+
+  mkdir -p "$CACHE_DIR"
+  exp=$(( $(date +%s) + 3500 ))
+  jq -n --arg at "$at" --argjson exp "$exp" \
+    '{access_token:$at, expires_at:$exp}' > "$TOKEN_CACHE"
+  chmod 600 "$TOKEN_CACHE"
+
+  note ""
+  note "Authorized. Credentials stored at $CRED"
+}
+
+# ---------------------------------------------------------------------------
+# Access token (cached until ~1 min before expiry)
+# ---------------------------------------------------------------------------
+access_token() {
+  [ -f "$CRED" ] || die "not authorized — run: gtasks auth --client <client_secret.json>"
+
+  local now exp at
+  now=$(date +%s)
+  if [ -f "$TOKEN_CACHE" ]; then
+    exp=$(jfile '.expires_at' "$TOKEN_CACHE")
+    if [ -n "$exp" ] && [ "$exp" -gt $(( now + 60 )) ] 2>/dev/null; then
+      at=$(jfile '.access_token' "$TOKEN_CACHE")
+      [ -n "$at" ] && { printf '%s' "$at"; return 0; }
+    fi
+  fi
+
+  local cid csec rt resp
+  cid=$(jfile '.client_id' "$CRED")
+  csec=$(jfile '.client_secret' "$CRED")
+  rt=$(jfile '.refresh_token' "$CRED")
+  [ -n "$rt" ] || die "credentials have no refresh_token — re-run: gtasks auth"
+
+  resp=$(curl -sf "$TOKEN_URI" \
+    -d client_id="$cid" \
+    -d client_secret="$csec" \
+    -d refresh_token="$rt" \
+    -d grant_type=refresh_token) || die "token refresh failed"
+
+  at=$(printf '%s' "$resp" | jq -r '.access_token // empty')
+  [ -n "$at" ] || die "no access_token in refresh response"
+
+  mkdir -p "$CACHE_DIR"
+  exp=$(( now + 3500 ))
+  jq -n --arg at "$at" --argjson exp "$exp" \
+    '{access_token:$at, expires_at:$exp}' > "$TOKEN_CACHE"
+  chmod 600 "$TOKEN_CACHE"
+  printf '%s' "$at"
+}
+
+api() {  # api <method> <path> [curl-body-args...]
+  local method="$1" path="$2"; shift 2
+  local tok
+  tok=$(access_token)
+  curl -sf -X "$method" -H "Authorization: Bearer $tok" \
+    -H "Content-Type: application/json" "$@" "$API$path"
+}
+
+# ---------------------------------------------------------------------------
+# Commands
+# ---------------------------------------------------------------------------
+cmd_lists() {
+  local tok
+  tok=$(access_token)
+  curl -sf -H "Authorization: Bearer $tok" "$API/users/@me/lists?maxResults=100" \
+    | jq -r '.items[]? | "\(.id)\t\(.title // "")"'
+}
+
+cmd_list() {
+  local json=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --json) json=1; shift ;;
+      *) die "usage: gtasks list [--json]" ;;
+    esac
+  done
+
+  local tok lists acc='[]'
+  tok=$(access_token)
+  lists=$(curl -sf -H "Authorization: Bearer $tok" \
+    "$API/users/@me/lists?maxResults=100") || die "failed to list task lists"
+
+  local id title tasks
+  while IFS=$'\t' read -r id title; do
+    [ -n "$id" ] || continue
+    tasks=$(curl -sf -H "Authorization: Bearer $tok" \
+      "$API/lists/$id/tasks?showCompleted=false&showHidden=false&maxResults=100" 2>/dev/null \
+      || printf '{"items":[]}')
+    acc=$(jq -n --argjson acc "$acc" \
+      --argjson items "$(printf '%s' "$tasks" | jq '.items // []')" \
+      --arg id "$id" --arg title "$title" '
+        $acc + [ $items[] | {
+          id: .id,
+          listId: $id,
+          list: $title,
+          title: (.title // ""),
+          notes: (.notes // ""),
+          due: ((.due // "") | sub("T.*$"; "")),
+          status: (.status // "needsAction")
+        } ]')
+  done < <(printf '%s' "$lists" | jq -r '.items[]? | [.id, (.title // "")] | @tsv')
+
+  if [ "$json" -eq 1 ]; then
+    printf '%s\n' "$acc"
+  elif [ "$(printf '%s' "$acc" | jq 'length')" -eq 0 ]; then
+    printf 'No open tasks.\n'
+  else
+    printf '%s\n' "$acc" | jq -r '.[] | "\(if .due == "" then "        " else .due end)  \(.title)  [\(.list)]"'
+  fi
+}
+
+cmd_add() {
+  local title="" list="" due="" notes=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --list)  list="${2:-}";  shift 2 ;;
+      --due)   due="${2:-}";   shift 2 ;;
+      --notes) notes="${2:-}"; shift 2 ;;
+      -*) die "unknown option: $1" ;;
+      *) title="$1"; shift ;;
+    esac
+  done
+  [ -n "$title" ] || die 'usage: gtasks add "Title" [--list ID] [--due YYYY-MM-DD] [--notes TEXT]'
+
+  local tok
+  tok=$(access_token)
+  if [ -z "$list" ]; then
+    list=$(curl -sf -H "Authorization: Bearer $tok" \
+      "$API/users/@me/lists?maxResults=1" | jq -r '.items[0].id // empty')
+    [ -n "$list" ] || die "no task list found on this account"
+  fi
+
+  local body
+  body=$(jq -n --arg t "$title" --arg n "$notes" --arg d "$due" '
+    {title:$t}
+    | if $n != "" then .notes = $n else . end
+    | if $d != "" then .due = ($d + "T00:00:00.000Z") else . end')
+
+  api POST "/lists/$list/tasks" -d "$body" >/dev/null || die "failed to add task"
+}
+
+cmd_complete() {
+  [ $# -ge 2 ] || die "usage: gtasks complete <listId> <taskId>"
+  api PATCH "/lists/$1/tasks/$2" -d '{"status":"completed"}' >/dev/null \
+    || die "failed to complete task"
+}
+
+cmd_status() {
+  [ -f "$CRED" ] || { printf 'not configured (no %s)\n' "$CRED"; exit 1; }
+  printf 'credentials: %s\n' "$CRED"
+  access_token >/dev/null && printf 'token: ok\n'
+}
+
+usage() {
+  cat <<'EOF'
+gtasks — a tiny Google Tasks client for the Quickshell clock pill.
+
+Usage:
+  gtasks auth --client /path/to/client_secret.json
+  gtasks list [--json]                 incomplete tasks from every list
+  gtasks lists                         task list ids + titles
+  gtasks add "Title" [--list ID] [--due YYYY-MM-DD] [--notes TEXT]
+  gtasks complete <listId> <taskId>
+  gtasks status
+EOF
+}
+
+case "${1:-}" in
+  auth)     shift; cmd_auth "$@" ;;
+  list)     shift; cmd_list "$@" ;;
+  lists)    shift; cmd_lists "$@" ;;
+  add)      shift; cmd_add "$@" ;;
+  complete) shift; cmd_complete "$@" ;;
+  status)   shift; cmd_status "$@" ;;
+  ""|-h|--help) usage ;;
+  *) die "unknown command: $1 (try: gtasks --help)" ;;
+esac

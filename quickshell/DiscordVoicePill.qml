@@ -8,12 +8,12 @@ import Quickshell.Wayland
 // module of the right group. Everything to its right (tray + the five pills +
 // powermenu) is fixed-width, so the strip's position is stable; it slides
 // left with PillBus.reach while the pill cluster hover-expands. Clicking it
-// opens the Discord panel (DiscordVoicePanel.qml). See changes.md.
+// opens the Discord panel (DiscordVoicePanel.qml).
 Scope {
     id: root
 
     // ---------- geometry ----------
-    // Tuned against the real bar with screenshots (see BatteryPill.qml §25).
+    // Tuned against the real bar with screenshots (see BatteryPill.qml).
     readonly property int avatarSize: 18
     readonly property int pillHeight: 24
     readonly property int padX: 8

@@ -2,38 +2,23 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Bluetooth
-import Quickshell.Io
 
 Rectangle {
     id: row
 
     property var device
-    property bool pairBusy: false
-    property string pairError: ""
+
+    // Pairing runs in the BluetoothPairer singleton so the process survives
+    // this row moving to CONNECTED while the pair is still in progress.
+    readonly property bool pairBusy: BluetoothPairer.busy
+        && BluetoothPairer.address === row.device.address
+    readonly property string pairError: BluetoothPairer.errorAddress === row.device.address
+        ? BluetoothPairer.error : ""
 
     readonly property bool busy: row.pairBusy
         || row.device.pairing
         || row.device.state === BluetoothDeviceState.Connecting
         || row.device.state === BluetoothDeviceState.Disconnecting
-
-    // Quickshell has no BlueZ pairing agent, so device.pair() fails with
-    // "no agent available" on most devices. bluetoothctl registers an agent
-    // while it runs, so pair through it, then trust + connect on success.
-    Process {
-        id: pairProc
-        command: ["timeout", "45", "bluetoothctl", "pair", row.device.address]
-        running: false
-        onExited: function (exitCode) {
-            row.pairBusy = false
-            if (row.device.paired || exitCode === 0) {
-                row.pairError = ""
-                row.device.trusted = true
-                row.device.connect()
-            } else {
-                row.pairError = "Pairing failed — put the device in pairing mode and try again"
-            }
-        }
-    }
 
     implicitHeight: row.pairError !== "" ? 56 : 42
     radius: 12
@@ -55,9 +40,7 @@ Rectangle {
             } else if (row.device.paired) {
                 row.device.connect()
             } else {
-                row.pairError = ""
-                row.pairBusy = true
-                pairProc.running = true
+                BluetoothPairer.pair(row.device)
             }
         }
     }

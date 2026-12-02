@@ -10,7 +10,7 @@ import Quickshell.Wayland
 // layer-shell surface (the tray pill) can't be an xdg_popup parent — Wayland
 // rejects it and the menu closes instantly. So we walk the item's DBusMenu
 // with QsMenuOpener and draw the entries ourselves. One submenu level is
-// supported (enough for real tray menus). See changes.md §36.
+// supported (enough for real tray menus).
 //
 // Opened by TrayWidget.qml on right-click (or left-click on menu-only items).
 Scope {

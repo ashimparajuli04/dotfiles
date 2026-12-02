@@ -15,6 +15,13 @@ ColumnLayout {
 
     signal moveRequested(var sink)
 
+    // Emitted when a device row is clicked. The panel turns this into a
+    // `pactl set-default-sink/source` call: Quickshell's
+    // Pipewire.preferredDefaultAudioSink only writes the *configured*
+    // default (default.configured.audio.sink), which WirePlumber treats as a
+    // fallback and which therefore does not change the active default.
+    signal defaultRequested(var node, bool isInputDevice)
+
     Layout.fillWidth: true
     spacing: 4
 
@@ -99,15 +106,15 @@ ColumnLayout {
             cursorShape: Qt.PointingHandCursor
         }
 
-        MouseArea {
-            anchors.fill: parent
-            onClicked: {
+        // TapHandler on the row itself rather than a sibling MouseArea:
+        // RowLayout covers the whole row, so a MouseArea behind it would
+        // never receive taps on the row background. Child controls (slider,
+        // mute) accept their own events, so only background taps land here.
+        TapHandler {
+            onTapped: {
                 if (row.isStream || !row.ready)
                     return
-                if (row.isInput)
-                    Pipewire.preferredDefaultAudioSource = row.node
-                else
-                    Pipewire.preferredDefaultAudioSink = row.node
+                row.defaultRequested(row.node, row.isInput)
             }
         }
 

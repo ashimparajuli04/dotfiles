@@ -60,6 +60,57 @@ window#waybar.hidden {
   background-color: #ff8873;
 }
 
+/* Special workspace "0" (Obsidian + Discord): a filled 5-point star from the
+   Material Design Icons font instead of a dot. Waybar names the button widget
+   "sway-workspace-0" (it also carries .workspace-index-0, and .persistent while
+   it only exists as a persistent slot). The star tracks the dots' colour. */
+#workspaces #sway-workspace-0,
+#workspaces button.workspace-index-0,
+#workspaces button.persistent {
+  /* Vertical: the dot's 6px inset would clip a 12px glyph inside the 20px bar.
+     Horizontal: 2px (not the dot's 4px) so the 12px MDI star box, whose glyph
+     ink carries ~2px of transparent side bearing, ends up with the same ~4px
+     VISIBLE margin as a dot — both at the pill edge (gap 14px) and to its
+     neighbours (gap 8px). */
+  margin: 2px 2px;
+  min-width: 0;
+  min-height: 0;
+  background-color: transparent;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+#workspaces #sway-workspace-0 label,
+#workspaces button.workspace-index-0 label,
+#workspaces button.persistent label {
+  font-family: "Material Design Icons";
+  font-size: 12px;
+}
+
+#workspaces #sway-workspace-0:hover,
+#workspaces button.workspace-index-0:hover,
+#workspaces button.persistent:hover {
+  background-color: transparent;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* No focused pill behind the star: it just brightens, like a dot would */
+#workspaces #sway-workspace-0.focused,
+#workspaces #sway-workspace-0.focused:hover,
+#workspaces button.workspace-index-0.focused,
+#workspaces button.workspace-index-0.focused:hover,
+#workspaces button.persistent.focused,
+#workspaces button.persistent.focused:hover {
+  min-width: 0;
+  background-color: transparent;
+  color: #ffffff;
+}
+
+#workspaces #sway-workspace-0.urgent,
+#workspaces button.workspace-index-0.urgent,
+#workspaces button.persistent.urgent {
+  color: #ff8873;
+}
+
 
 
 #workspaces,
@@ -71,7 +122,7 @@ window#waybar.hidden {
   padding-right: 7.5px;
   padding-top: 2px;
   padding-bottom: 2px;
-  margin-top: 5px;
+  margin-top: 2px;
   margin-bottom: 0px;
   margin-right: 10px;
   font-size: 13px;
@@ -91,30 +142,15 @@ window#waybar.hidden {
   border-radius: 6px 8px 8px 6px;
 }
 
-/* Clipboard pill, drawn by Waybar (not a Quickshell overlay) so it stays in
-   step with the workspaces module's width animation. Left cluster, between
-   the workspace dots and the weather/music pills. Left-click opens the
-   Quickshell popover; see waybar/config + quickshell/ClipboardPanel.qml. */
-#custom-clipboard {
-  background-color: #040404;
-  color: #56b6c2;
-  padding: 2px 8px;
-  margin-top: 5px;
-  margin-bottom: 0px;
-  margin-right: 10px;
-  border-radius: 8px;
-  font-size: 13px;
-}
-
 /* Sway mode indicator (sway/mode): shows the active mode name ("resize")
    while a non-default mode is active — in the left cluster, between the
-   clipboard pill and the weather pill. Hidden in the default mode, so it
+   workspace dots and the weather pill. Hidden in the default mode, so it
    reserves no space until you press Mod+r. */
 #mode {
   background-color: #040404;
   color: #ff00f1;
   padding: 2px 8px;
-  margin-top: 5px;
+  margin-top: 2px;
   margin-bottom: 0px;
   margin-right: 10px;
   border-radius: 8px;
@@ -129,7 +165,7 @@ window#waybar.hidden {
 #music {
   background-color: #040404;
   padding: 2px 10px;
-  margin-top: 5px;
+  margin-top: 2px;
   margin-bottom: 0px;
   margin-right: 10px;
   font-size: 13px;
@@ -140,7 +176,7 @@ window#waybar.hidden {
    rule matches these labels directly, and a direct rule beats the value
    inherited from the group box in GTK CSS. Without this the title/lyric
    fell back to `*`'s 10px (2px smaller than the clock chip).
-   Kept at 13px to match the calendar clock chip. See changes.md. */
+   Kept at 13px to match the calendar clock chip. */
 #custom-music-play,
 #custom-music-text {
   color: #d9c793;
@@ -182,14 +218,15 @@ window#waybar.hidden {
 }
 
 /* Invisible slot for the Quickshell CPU/RAM pill (ResourcePill.qml draws on
-   top of it). Its own standalone pill now — the overlay hugs its content with
-   the same 7px padding as the icon pills (~97px footprint) and carries the
-   10px gap to the icon row on its right (see ResourcePill.qml); the slot
-   geometry is decoupled from the overlays, so nothing here needs to move. */
+   top of it). Its own standalone pill — the overlay hugs its content with the
+   same 7px padding as the icon pills (~97px footprint) and carries a 10px gap
+   to the clipboard pill on its right (ClipboardPill.qml), which in turn has a
+   10px gap to the icon row; the slot geometry is decoupled from the overlays,
+   so nothing here needs to move. */
 #custom-system {
   background-color: transparent;
   padding: 0;
-  margin-top: 5px;
+  margin-top: 2px;
   margin-bottom: 0px;
   margin-right: 7px;
   min-width: 97px;
@@ -197,14 +234,13 @@ window#waybar.hidden {
 
 /* Invisible slot for the Quickshell brightness pill (BrightnessPill.qml
    draws on top of it); snug icon-only footprint (27px, like bluetooth) —
-   the percentage text was dropped, the pill shows the level glyph only.
-   See changes.md §28. */
+   the percentage text was dropped, the pill shows the level glyph only. */
 #custom-brightness {
   background-color: transparent;
   padding: 0;
-  margin-top: 5px;
+  margin-top: 2px;
   margin-bottom: 0px;
-  /* Joined pill row (changes.md §32): 0px (was 7px) — the #custom-system
+  /* Joined pill row: 0px (was 7px) — the #custom-system
      slot to the left now carries the gap; the Quickshell pills carry the
      spacing. */
   margin-right: 0px;
@@ -213,41 +249,39 @@ window#waybar.hidden {
 
 /* Invisible slot for the Quickshell sound pill (SoundPill.qml draws on
    top of it); snug icon-only footprint (27px, like bluetooth) — the
-   percentage text was dropped, the pill shows the level glyph only.
-   See changes.md §28. */
+   percentage text was dropped, the pill shows the level glyph only. */
 #custom-sound {
   background-color: transparent;
   padding: 0;
-  margin-top: 5px;
+  margin-top: 2px;
   margin-bottom: 0px;
-  /* Joined pill row (changes.md §32): 0px (was 10px) — the Quickshell
+  /* Joined pill row: 0px (was 10px) — the Quickshell
      pills carry the spacing now; modules left of the cluster slide right. */
   margin-right: 0px;
   min-width: 27px;
 }
 
 /* Invisible slot for the Quickshell bluetooth pill (BluetoothPill.qml
-   draws on top of it); reserves the old bluetooth pill footprint.
-   See changes.md §15. */
+   draws on top of it); reserves the old bluetooth pill footprint. */
 #custom-bluetooth {
   background-color: transparent;
   padding: 0;
-  margin-top: 5px;
+  margin-top: 2px;
   margin-bottom: 0px;
-  /* Joined pill row (changes.md §32): 0px (was 10px). */
+  /* Joined pill row: 0px (was 10px). */
   margin-right: 0px;
   min-width: 27px;
 }
 
 /* Invisible slot for the Quickshell wifi pill (WifiPill.qml draws on top
    of it); snug icon-only footprint (27px, like the other pills) so every
-   icon in the joined row sits an even 27px apart. See changes.md §15. */
+   icon in the joined row sits an even 27px apart. */
 #custom-wifi {
   background-color: transparent;
   padding: 0;
-  margin-top: 5px;
+  margin-top: 2px;
   margin-bottom: 0px;
-  /* Joined pill row (changes.md §32): 0px (was 10px). */
+  /* Joined pill row: 0px (was 10px). */
   margin-right: 0px;
   min-width: 27px;
 }
@@ -259,10 +293,10 @@ window#waybar.hidden {
      screen edge), same as a tiled window. The powermenu is now ~9px narrower
      (trailing space removed, padding-right trimmed), so the pill row is
      shifted 9px right by reducing each Quickshell pill's rightMargin by 9 —
-     the join with the battery pill stays seamless. See changes.md §16/§32. */
+     the join with the battery pill stays seamless. */
   margin-right: 5px;
   /* 7px (not 8px) so the right cap gap matches the left cap (~7px): the emoji
-     ink has ~no right bearing, and the trailing space is gone. See §16. */
+     ink has ~no right bearing, and the trailing space is gone. */
   padding-left: 8px;
   padding-right: 7px;
   border-radius: 0px 8px 8px 0px;
@@ -270,14 +304,13 @@ window#waybar.hidden {
 
 /* Invisible slot for the Quickshell battery pill (BatteryPill.qml draws
    on top of it); snug icon-only footprint (27px, like bluetooth), so the
-   wifi pill and everything left of it sits 36px further right.
-   See changes.md §25. */
+   wifi pill and everything left of it sits 36px further right. */
 #custom-battery {
   background-color: transparent;
   padding: 0;
-  margin-top: 5px;
+  margin-top: 2px;
   margin-bottom: 0px;
-  /* Joined pill row (changes.md §32): 0px (was 10px). */
+  /* Joined pill row: 0px (was 10px). */
   margin-right: 0px;
   min-width: 27px;
 }
@@ -304,13 +337,13 @@ label:focus {
 #custom-discordvoice {
   background-color: transparent;
   padding: 0;
-  margin-top: 5px;
+  margin-top: 2px;
   margin-bottom: 0px;
   margin-right: 0px;
   min-width: 120px;
 }
 
-/* --------------------- system tray slot (changes.md §36) ---------------- */
+/* --------------------- system tray slot -------------------------------- */
 /* Invisible Waybar slot for the Quickshell system tray (TrayWidget.qml draws
    the tray icons on top of it). A fixed min-width reserves Waybar's own
    layout space; the tray overlay itself is positioned by TrayWidget.qml's
@@ -321,7 +354,7 @@ label:focus {
 #custom-tray {
   background-color: transparent;
   padding: 0;
-  margin-top: 5px;
+  margin-top: 2px;
   margin-bottom: 0px;
   margin-right: 0px;
   min-width: 100px;

@@ -13,6 +13,10 @@ color = "#5E5CE6"
 path = ~/.calendars/google/chorpatan/
 color = "#FF9F0A"
 
+[[routine]]
+path = ~/.calendars/google/routine/
+color = "#FF375F"
+
 [[holidays]]
 path = ~/.calendars/google/holidays-nepal/
 color = "#30D158"

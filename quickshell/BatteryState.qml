@@ -5,8 +5,8 @@ import Quickshell
 import Quickshell.Services.UPower
 
 // Shared battery state for the Waybar-replacement pill (BatteryPill.qml)
-// and the Low Power Mode popover (BatteryPanel.qml). The glyphs and
-// colours mirror the old Waybar battery module exactly. See changes.md §22.
+// and the power-mode popover (BatteryPanel.qml). The glyphs and
+// colours mirror the old Waybar battery module exactly.
 QtObject {
     // UPower.displayDevice is null on machines without a battery.
     readonly property var bat: UPower.displayDevice

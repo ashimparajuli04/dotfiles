@@ -6,11 +6,15 @@ import Quickshell.Wayland
 
 // Battery popover, opened by clicking the battery pill (or `qs ipc call
 // battery toggle`). Live charge info comes from UPower (BatteryState.qml);
-// the two Low Power Mode tiers drive `~/.local/bin/power-mode` through
-// passwordless sudo — tier 1 caps the CPU frequency, tier 2 additionally
-// caps the whole APU's wattage via ryzenadj (see bin/power-mode).
+// the power tiers drive `~/.local/bin/power-mode` through passwordless sudo —
+// tier 1 caps the CPU frequency, tier 2 additionally caps the whole APU's
+// wattage via ryzenadj, and tier 3 (Maximum Performance) pins "performance"
+// and peak GPU DPM for full speed (see bin/power-mode). The three tiers are
+// mutually exclusive: turning one on turns the others off.
+// The details list also shows the CPU and NVMe temperatures (`power-mode
+// temps`).
 // Same popover pattern as SoundPanel.qml: click-catcher, Escape close,
-// only one panel open at a time. See changes.md §25/§26.
+// only one panel open at a time.
 Scope {
     id: root
 
@@ -19,9 +23,12 @@ Scope {
     property bool panelOpen: true
     property bool lowPower: false
     property bool powerLimit: false
+    property bool maxPerf: false
+    property int cpuTemp: -1
+    property int nvmeTemp: -1
 
-    // ---------- low power mode ----------
-    // Reading state needs no privileges; flipping it does (sudo -n, the
+    // ---------- power state (read) ----------
+    // Reading state needs no privileges; flipping a tier does (sudo -n, the
     // machine already has passwordless sudo — setup.sh also drops a
     // scoped sudoers rule so this works on a fresh machine).
     Process {
@@ -48,17 +55,49 @@ Scope {
     }
 
     Process {
+        id: perfStatusProc
+        command: [root.helper, "perf-status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (!setProc.running)
+                    root.maxPerf = String(text).trim() === "on"
+            }
+        }
+    }
+
+    // Read-only temperatures for the details list (no sudo).
+    Process {
+        id: tempProc
+        command: [root.helper, "temps"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var m = String(text)
+                var c = /cpu=(-?\d+)/.exec(m)
+                var n = /nvme=(-?\d+)/.exec(m)
+                root.cpuTemp = c ? parseInt(c[1]) : -1
+                root.nvmeTemp = n ? parseInt(n[1]) : -1
+            }
+        }
+    }
+
+    Process {
         id: setProc
         onExited: {
             if (!statusProc.running)
                 statusProc.running = true
             if (!limitStatusProc.running)
                 limitStatusProc.running = true
+            if (!perfStatusProc.running)
+                perfStatusProc.running = true
+            if (!tempProc.running)
+                tempProc.running = true
         }
     }
 
     function setLowPower(on) {
         root.lowPower = on            // optimistic; the refresh corrects it
+        if (on)
+            root.maxPerf = false      // tiers are mutually exclusive
         if (!on)
             root.powerLimit = false   // tier 2 stacks on tier 1
         setProc.command = ["sudo", "-n", root.helper, on ? "on" : "off"]
@@ -67,9 +106,21 @@ Scope {
 
     function setPowerLimit(on) {
         root.powerLimit = on          // optimistic; the refresh corrects it
-        if (on)
+        if (on) {
             root.lowPower = true      // tier 2 implies tier 1
+            root.maxPerf = false
+        }
         setProc.command = ["sudo", "-n", root.helper, on ? "max" : "limit-off"]
+        setProc.running = true
+    }
+
+    function setMaxPerf(on) {
+        root.maxPerf = on             // optimistic; the refresh corrects it
+        if (on) {
+            root.lowPower = false     // tier 3 clears the low tiers
+            root.powerLimit = false
+        }
+        setProc.command = ["sudo", "-n", root.helper, on ? "perf-on" : "perf-off"]
         setProc.running = true
     }
 
@@ -85,6 +136,10 @@ Scope {
                 statusProc.running = true
             if (!limitStatusProc.running)
                 limitStatusProc.running = true
+            if (!perfStatusProc.running)
+                perfStatusProc.running = true
+            if (!tempProc.running)
+                tempProc.running = true
         }
     }
 
@@ -113,31 +168,35 @@ Scope {
 
     readonly property var infoRows: {
         var rows = []
-        if (!BatteryState.ready)
-            return rows
-        rows.push({ label: "Status", value: BatteryState.stateText })
-        if (BatteryState.charging) {
-            var tf = root.hhmm(BatteryState.bat.timeToFull)
-            if (tf !== "")
-                rows.push({ label: "Time to full", value: tf })
-        } else {
-            var te = root.hhmm(BatteryState.bat.timeToEmpty)
-            if (te !== "")
-                rows.push({ label: "Time left", value: te })
+        if (BatteryState.ready) {
+            rows.push({ label: "Status", value: BatteryState.stateText })
+            if (BatteryState.charging) {
+                var tf = root.hhmm(BatteryState.bat.timeToFull)
+                if (tf !== "")
+                    rows.push({ label: "Time to full", value: tf })
+            } else {
+                var te = root.hhmm(BatteryState.bat.timeToEmpty)
+                if (te !== "")
+                    rows.push({ label: "Time left", value: te })
+            }
+            var rate = Math.abs(BatteryState.bat.changeRate)
+            if (rate && isFinite(rate) && rate > 0.01)
+                rows.push({
+                    label: BatteryState.charging ? "Charge rate" : "Power draw",
+                    value: rate.toFixed(1) + " W"
+                })
+            if (BatteryState.healthSupported) {
+                var v = Math.round(BatteryState.healthPercentage) + "%"
+                var cap = BatteryState.energyCapacity
+                if (cap && isFinite(cap) && cap > 0.01)
+                    v += " · " + cap.toFixed(1) + " Wh"
+                rows.push({ label: "Health", value: v })
+            }
         }
-        var rate = Math.abs(BatteryState.bat.changeRate)
-        if (rate && isFinite(rate) && rate > 0.01)
-            rows.push({
-                label: BatteryState.charging ? "Charge rate" : "Power draw",
-                value: rate.toFixed(1) + " W"
-            })
-        if (BatteryState.healthSupported) {
-            var v = Math.round(BatteryState.healthPercentage) + "%"
-            var cap = BatteryState.energyCapacity
-            if (cap && isFinite(cap) && cap > 0.01)
-                v += " · " + cap.toFixed(1) + " Wh"
-            rows.push({ label: "Health", value: v })
-        }
+        if (root.cpuTemp >= 0)
+            rows.push({ label: "CPU temp", value: root.cpuTemp + "°C" })
+        if (root.nvmeTemp >= 0)
+            rows.push({ label: "NVMe temp", value: root.nvmeTemp + "°C" })
         return rows
     }
 
@@ -310,7 +369,7 @@ Scope {
                     }
                 }
 
-                // ---- Low Power Mode (tier 1) + Power Limit (tier 2) ----
+                // ---- Low Power (1), Power Limit (2), Max Performance (3) ----
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.topMargin: 10
@@ -413,6 +472,53 @@ Scope {
                             ToggleSwitch {
                                 checked: root.powerLimit
                                 onToggled: root.setPowerLimit(!root.powerLimit)
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 1
+                            color: Qt.rgba(1, 1, 1, 0.08)
+                        }
+
+                        // Tier 3: maximum performance (governor + GPU DPM).
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+
+                            Text {
+                                text: "󰑣"
+                                color: root.maxPerf ? Theme.active : Theme.muted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 18
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "Maximum Performance"
+                                    color: Theme.fg
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 13
+                                    font.bold: true
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "Performance governor · GPU peak · boost on"
+                                    color: Theme.muted
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 10
+                                    elide: Text.ElideRight
+                                }
+                            }
+
+                            ToggleSwitch {
+                                checked: root.maxPerf
+                                onToggled: root.setMaxPerf(!root.maxPerf)
                             }
                         }
                     }

@@ -20,12 +20,13 @@ Scope {
     // Required external dirs — NOT tracked in the rice repo; the lyrics side
     // only works if these exist (see AGENTS.md → Exclusions):
     //   musicDir  — the MPD library (album art + cover extraction live here).
-    //   lyricsDir — synced lyrics as "<Artist> - <Title>.lrc"; when it is
-    //               missing/empty the widget shows "No lyrics". The Genius
-    //               plain-text fallback is <musicDir>/.lyrics/lyrics.txt,
-    //               rewritten by mpd-lyricsd.
+    //   lyricsDir — lyrics live with the music: synced
+    //               "<Artist> - <Title>.lrc" files plus the Genius plain-text
+    //               fallback lyrics.txt (rewritten by mpd-lyricsd). When the
+    //               .lrc is missing the widget shows lyrics.txt, else
+    //               "No lyrics".
     readonly property string musicDir: "/home/ashim/Music"
-    readonly property string lyricsDir: "/home/ashim/.local/share/lyrics"
+    readonly property string lyricsDir: "/home/ashim/Music/lyrics"
     readonly property string coverCache: "/tmp/quickshell-music-cover.png"
     readonly property string fallbackCover: "file://" + Quickshell.shellDir + "/assets/fallback.png"
 

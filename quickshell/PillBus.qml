@@ -1,17 +1,17 @@
 pragma Singleton
 
 import QtQuick
-import Quickshell.Io
 
 // Shared state between the bar pills. Each pill that expands LEFTWARD
 // publishes its live expansion delta here; every pill to its left binds
 // its position shift to the sum of the deltas of the pills on its right,
 // so the joined row stays flush while pills expand (push instead of
-// overlap; see changes.md §32).
+// overlap).
 //
-// Layout (left → right): [system] (brightness · sound · bluetooth · wifi ·
-// battery). The CPU/RAM "system" pill is a standalone pill separated from the
-// icon row by a gap; the bracketed pills are joined flush.
+// Layout (left → right): [system] [clipboard] (brightness · sound · bluetooth ·
+// wifi · battery). The CPU/RAM "system" and clipboard pills are standalone,
+// separated from each other and the icon row by a gap; the bracketed pills are
+// joined flush.
 QtObject {
     id: bus
 
@@ -50,7 +50,7 @@ QtObject {
     // Total leftward reach of the cluster from its collapsed position — the
     // sum of every pill's live delta. The Waybar tray spacer shifts the
     // system tray left by this much so a hover-expanding pill never covers
-    // it (see TrayShift.qml / changes.md §35).
+    // it (see TrayShift.qml).
     readonly property real reach: pushBrightness + brightnessPush
     readonly property real maxReach: maxPushBrightness + brightnessMaxPush
 
@@ -78,9 +78,11 @@ QtObject {
     property bool hoverBt: false
     property bool hoverWifi: false
     property bool hoverDiscord: false
+    property bool hoverClipboard: false
 
     readonly property bool hoverAny: hoverBrightness || hoverBattery
         || hoverSound || hoverBt || hoverWifi || hoverDiscord || hoverSystem
+        || hoverClipboard
 
     // Bumped when the row has been fully unhovered for the grace period;
     // each expanded pill listens and collapses off this single broadcast.
@@ -219,7 +221,7 @@ QtObject {
     // panel exists only while open and is destroyed when closed (~0 cost shut).
     // Pills call toggleOpen(); external `qs ipc call` reaches them through the
     // always-on PanelIpc. Removes the old `qs ipc` subprocess coordination and
-    // lets the heavy popovers stay unloaded. See changes.md §39.
+    // lets the heavy popovers stay unloaded.
     property bool soundOpen: false
     property bool batteryOpen: false
     property bool bluetoothOpen: false
@@ -230,37 +232,14 @@ QtObject {
     property bool clipboardOpen: false
     property int musicTab: 0
 
-    // Clipboard popover state (ClipboardPanel.qml). The pill itself is drawn
-    // by Waybar (#custom-clipboard), so nothing here draws or tracks it:
-    //   clipboardPinned — pin button keeps the panel open after picking an item
-    //   clipboardLeft   — left edge of the Waybar pill, so the popover sits
-    //                     under it. Recomputed from the workspace count below.
+    // Clipboard popover state (ClipboardPanel.qml). The pill itself is a
+    // Quickshell overlay now (ClipboardPill.qml) and publishes its right edge
+    // here so the popover can anchor under it:
+    //   clipboardPinned     — pin button keeps the panel open after picking an item
+    //   clipboardRightInset — the pill's right edge, measured from the screen's
+    //                         right edge (published by ClipboardPill.qml).
     property bool clipboardPinned: false
-    property int wsCount: 0
-    readonly property real clipboardLeft: Math.round(52 + 16 * bus.wsCount)
-
-    // The #custom-clipboard pill sits just right of the workspaces module,
-    // whose width is linear in the workspace count (one 24px focused dot, the
-    // rest 8px; see waybar/style.css). Waybar doesn't expose module geometry,
-    // so recompute the pill's left offset to place the popover under it. The
-    // pill needs no tracking — Waybar lays it out (and animates it) itself.
-    property Process wsProc: Process {
-        command: ["swaymsg", "-t", "get_workspaces", "-r"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var m = String(text).match(/"type"\s*:\s*"workspace"/g)
-                bus.wsCount = m ? m.length : 0
-            }
-        }
-    }
-
-    property Timer wsPoll: Timer {
-        interval: 1000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: bus.wsProc.running = true
-    }
+    property real clipboardRightInset: 180
 
     readonly property var panelNames: ["sound", "battery", "bluetooth", "wifi", "music", "powermenu", "discord", "clipboard"]
 
